@@ -1,0 +1,262 @@
+package com.zhchmmx.idut.platform
+
+import com.zhchmmx.idut.util.nowMillis
+import com.zhchmmx.idut.util.urlHost
+import kotlinx.cinterop.CPointerVarOf
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.ptr
+import kotlinx.cinterop.reinterpret
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import platform.CoreFoundation.CFBridgingRelease
+import platform.CoreFoundation.CFBridgingRetain
+import platform.CoreFoundation.CFErrorRefVar
+import platform.CoreGraphics.CGRectMake
+import platform.Foundation.NSData
+import platform.Foundation.NSDate
+import platform.Foundation.NSHTTPCookie
+import platform.Foundation.NSURL
+import platform.Foundation.NSURLRequest
+import platform.Foundation.timeIntervalSince1970
+import platform.Security.SecKeyCreateEncryptedData
+import platform.Security.SecKeyCreateWithData
+import platform.Security.kSecAttrKeyClass
+import platform.Security.kSecAttrKeyClassPublic
+import platform.Security.kSecAttrKeySizeInBits
+import platform.Security.kSecAttrKeyType
+import platform.Security.kSecAttrKeyTypeRSA
+import platform.Security.kSecKeyAlgorithmRSAEncryptionPKCS1
+import platform.UIKit.UIDevice
+import platform.WebKit.WKWebView
+import platform.WebKit.WKWebViewConfiguration
+import platform.WebKit.WKWebsiteDataStore
+import kotlin.coroutines.resume
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
+
+actual object DeviceInfo {
+    actual val osVersion: String get() = UIDevice.currentDevice.systemVersion
+    actual val model: String get() = UIDevice.currentDevice.model
+}
+
+/**
+ * iOS Cookie 桥：写入 WKHTTPCookieStore（异步），同时维护内存镜像供
+ * HTTP 层同步读取；网页里登录产生的 Cookie 通过 syncFromPlatform 拉回镜像。
+ */
+actual object CookieBridge {
+
+    private data class Mirrored(
+        val name: String,
+        val value: String,
+        val domain: String,
+        val hostOnly: Boolean,
+        val path: String,
+        val expiresAt: Long
+    )
+
+    private val mirror = mutableListOf<Mirrored>()
+    private var pending = 0
+
+    private fun store() = WKWebsiteDataStore.defaultDataStore().httpCookieStore
+
+    actual fun setAcceptCookie() {
+        // WKWebView 默认接受 Cookie。
+    }
+
+    actual fun setCookie(url: String, value: String) {
+        updateMirror(url, value)
+        val nsUrl = NSURL.URLWithString(url) ?: return
+        val cookies = NSHTTPCookie.cookiesWithResponseHeaderFields(
+            mapOf<Any?, Any?>("Set-Cookie" to value),
+            nsUrl
+        )
+        val target = store()
+        for (item in cookies) {
+            val cookie = item as? NSHTTPCookie ?: continue
+            pending += 1
+            target.setCookie(cookie) { pending -= 1 }
+        }
+    }
+
+    actual fun getCookie(url: String): String? {
+        val host = urlHost(url)
+        if (host.isBlank()) return null
+        val path = url.substringAfter("://", url).substringAfter('/', "").let { "/$it" }
+            .substringBefore('?')
+        val now = nowMillis()
+        val matched = mirror.filter { c ->
+            c.expiresAt > now && matchesDomain(host, c) && path.startsWith(c.path)
+        }
+        if (matched.isEmpty()) return null
+        return matched.joinToString("; ") { "${it.name}=${it.value}" }
+    }
+
+    private fun matchesDomain(host: String, cookie: Mirrored): Boolean {
+        val domain = cookie.domain.removePrefix(".")
+        return if (cookie.hostOnly) host == domain
+        else host == domain || host.endsWith(".$domain")
+    }
+
+    private fun updateMirror(url: String, raw: String) {
+        val parts = raw.split(';').map { it.trim() }
+        val first = parts.firstOrNull() ?: return
+        val eq = first.indexOf('=')
+        if (eq <= 0) return
+        val name = first.substring(0, eq).trim()
+        val value = first.substring(eq + 1).trim()
+        val attrs = parts.drop(1).mapNotNull {
+            val i = it.indexOf('=')
+            if (i > 0) it.substring(0, i).trim().lowercase() to it.substring(i + 1).trim() else null
+        }.toMap()
+        val host = urlHost(url)
+        val domainAttr = attrs["domain"]
+        val domain = domainAttr?.takeIf { it.isNotBlank() } ?: host
+        val hostOnly = domainAttr.isNullOrBlank()
+        val path = attrs["path"]?.takeIf { it.isNotBlank() } ?: "/"
+        val maxAge = attrs["max-age"]?.toLongOrNull()
+
+        if (maxAge != null && maxAge <= 0) {
+            val normalized = domain.removePrefix(".")
+            mirror.removeAll { c ->
+                c.name == name &&
+                    (c.domain.removePrefix(".") == normalized || c.domain == host) &&
+                    c.path == path
+            }
+            return
+        }
+        val expiresAt = nowMillis() + (maxAge ?: 1_209_600L) * 1000L
+        mirror.removeAll { it.name == name && it.domain == domain && it.path == path }
+        mirror.add(Mirrored(name, value, domain, hostOnly, path, expiresAt))
+    }
+
+    actual suspend fun flush() {
+        while (pending > 0) delay(20)
+    }
+
+    actual suspend fun clearAll() {
+        mirror.clear()
+        val cookies = suspendCancellableCoroutine { cont ->
+            store().getAllCookies { list ->
+                cont.resume(list.orEmpty())
+            }
+        }
+        for (item in cookies) {
+            val cookie = item as? NSHTTPCookie ?: continue
+            pending += 1
+            store().deleteCookie(cookie) { pending -= 1 }
+        }
+        flush()
+    }
+
+    actual suspend fun syncFromPlatform() {
+        val cookies = suspendCancellableCoroutine { cont ->
+            store().getAllCookies { list ->
+                cont.resume(list.orEmpty())
+            }
+        }
+        val now = nowMillis()
+        val rebuilt = mutableListOf<Mirrored>()
+        for (item in cookies) {
+            val cookie = item as? NSHTTPCookie ?: continue
+            val expiresAt = cookie.expiresDate?.let { (it.timeIntervalSince1970 * 1000).toLong() }
+                ?: (now + 1_209_600_000L)
+            rebuilt.add(
+                Mirrored(
+                    name = cookie.name,
+                    value = cookie.value,
+                    domain = cookie.domain,
+                    hostOnly = !cookie.domain.startsWith("."),
+                    path = cookie.path,
+                    expiresAt = expiresAt
+                )
+            )
+        }
+        mirror.clear()
+        mirror.addAll(rebuilt)
+    }
+}
+
+actual object RsaCipher {
+
+    /**
+     * 与 Android 版同一把公钥的 PKCS#1 RSAPublicKey DER（去掉 X.509 SPKI 头）。
+     * SecKeyCreateWithData 的 RSA 公钥要求裸 PKCS#1 格式。
+     */
+    private const val RSA_PUBLIC_KEY_PKCS1 =
+        "MIGJAoGBALnpZ1QFo2XDiFJaqZxwweT/W7UvgoZyHrR7DIHRN0sPzSE1+6g/x11e/5CXl17l+YyuUehf359KUKw7snT99w" +
+            "OXYaOmCmAFPXB0Q8GKziwaYAbMAn6msgnGNdWakkWXeV3OrOoDYsYZL+cBI9k//P3OEoO/VnYEWPrZGM1KBciRAgMBAAE="
+
+    @OptIn(ExperimentalForeignApi::class, ExperimentalEncodingApi::class)
+    actual fun encryptPkcs1(data: ByteArray): ByteArray {
+        val keyBytes = Base64.decode(RSA_PUBLIC_KEY_PKCS1)
+        val keyData = keyBytes.toNSData()
+        val attributes = mapOf<Any?, Any?>(
+            kSecAttrKeyType to kSecAttrKeyTypeRSA,
+            kSecAttrKeyClass to kSecAttrKeyClassPublic,
+            kSecAttrKeySizeInBits to 1024
+        )
+        val key = memScoped {
+            val error = alloc<CFErrorRefVar>()
+            SecKeyCreateWithData(
+                CFBridgingRetain(keyData)!!.reinterpret(),
+                CFBridgingRetain(attributes)!!.reinterpret(),
+                error.ptr
+            )
+        } ?: error("SecKeyCreateWithData failed")
+
+        val input = data.toNSData()
+        val encrypted = memScoped {
+            val error = alloc<CFErrorRefVar>()
+            SecKeyCreateEncryptedData(
+                key,
+                kSecKeyAlgorithmRSAEncryptionPKCS1,
+                CFBridgingRetain(input)!!.reinterpret(),
+                error.ptr
+            )
+        } ?: error("SecKeyCreateEncryptedData failed")
+
+        return (CFBridgingRelease(encrypted) as NSData).toByteArray()
+    }
+}
+
+actual class HiddenWebEngine internal constructor(private val view: WKWebView) {
+
+    actual suspend fun load(url: String) = withContext(Dispatchers.Main) {
+        val nsUrl = NSURL.URLWithString(url) ?: return@withContext
+        view.loadRequest(NSURLRequest.requestWithURL(nsUrl))
+    }
+
+    actual suspend fun evalJs(script: String): String? = withContext(Dispatchers.Main) {
+        suspendCancellableCoroutine { cont ->
+            view.evaluateJavaScript(script) { result, _ ->
+                if (cont.isActive) cont.resume(result as? String)
+            }
+        }
+    }
+
+    actual suspend fun currentUrl(): String? = withContext(Dispatchers.Main) {
+        view.URL?.absoluteString
+    }
+
+    actual suspend fun destroy() = withContext(Dispatchers.Main) {
+        view.stopLoading()
+        view.removeFromSuperview()
+    }
+}
+
+@OptIn(ExperimentalForeignApi::class)
+actual suspend fun createHiddenWebEngine(userAgent: String): HiddenWebEngine =
+    withContext(Dispatchers.Main) {
+        val configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = WKWebsiteDataStore.defaultDataStore()
+        val view = WKWebView(
+            frame = CGRectMake(0.0, 0.0, 360.0, 640.0),
+            configuration = configuration
+        )
+        view.customUserAgent = userAgent
+        HiddenWebEngine(view)
+    }
