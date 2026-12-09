@@ -70,7 +70,7 @@ object CookieManager {
         com.zhchmmx.idut.platform.CookieCleanup.request()
         callback?.invoke(true)
     }
-    fun flush() { com.zhchmmx.idut.platform.CookieCleanup.request() }
+    fun flush() { CookieBridge.flushAsync() }
 }
 
 /** android.util.Base64 替身。 */

@@ -133,6 +133,10 @@ actual object CookieBridge {
         mirror.add(Mirrored(name, value, domain, hostOnly, path, expiresAt))
     }
 
+    actual fun flushAsync() {
+        // iOS 的 Cookie 写入走 WKHTTPCookieStore 异步回调，无需显式 flush。
+    }
+
     actual suspend fun flush() {
         while (pending > 0) delay(20)
     }

@@ -18,6 +18,8 @@ expect object CookieBridge {
     fun getCookie(url: String): String?
     /** Android=CookieManager.flush()；iOS=等待所有异步写入完成。 */
     suspend fun flush()
+    /** 非挂起的 flush（原版 CookieManager.flush() 无回调版本用）。 */
+    fun flushAsync()
     suspend fun clearAll()
     /** iOS：把 WKHTTPCookieStore 里的 Cookie（如网页登录得到的 CASTGC）同步进内存镜像。 */
     suspend fun syncFromPlatform()

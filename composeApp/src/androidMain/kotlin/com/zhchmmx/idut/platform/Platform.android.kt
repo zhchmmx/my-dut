@@ -3,6 +3,8 @@ package com.zhchmmx.idut.platform
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -13,6 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.lang.ref.WeakReference
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.security.KeyFactory
 import java.security.spec.X509EncodedKeySpec
 import javax.crypto.Cipher
@@ -40,26 +44,55 @@ object AndroidContextHolder {
 actual object CookieBridge {
 
     private fun manager(): CookieManager = CookieManager.getInstance()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
-    actual fun setAcceptCookie() {
-        manager().setAcceptCookie(true)
+    /**
+     * WebView 的 CookieManager 全部要求「当前线程有 Looper」，也就是说只能在主线程调用。
+     * 数据层在后台线程跑网络，所有 Cookie 操作统一在这里切主线程：
+     * 写操作 post 过去（fire-and-forget），读操作阻塞等主线程回填（带超时兜底）。
+     */
+    private fun onMain(block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            runCatching(block)
+        } else {
+            mainHandler.post { runCatching(block) }
+        }
     }
 
-    actual fun setCookie(url: String, value: String) {
-        manager().setCookie(url, value)
+    private fun onMainSync(timeoutMs: Long = 3000L, block: () -> String?): String? {
+        if (Looper.myLooper() == Looper.getMainLooper()) return runCatching(block).getOrNull()
+        var result: String? = null
+        val latch = CountDownLatch(1)
+        mainHandler.post {
+            result = runCatching(block).getOrNull()
+            latch.countDown()
+        }
+        latch.await(timeoutMs, TimeUnit.MILLISECONDS)
+        return result
     }
 
-    actual fun getCookie(url: String): String? = manager().getCookie(url)
+    actual fun setAcceptCookie() = onMain { manager().setAcceptCookie(true) }
 
-    actual suspend fun flush() {
-        manager().flush()
+    actual fun setCookie(url: String, value: String) = onMain { manager().setCookie(url, value) }
+
+    actual fun getCookie(url: String): String? = onMainSync { manager().getCookie(url) }
+
+    actual fun flushAsync() = onMain { manager().flush() }
+
+    actual suspend fun flush() = withContext(Dispatchers.Main) {
+        runCatching { manager().flush() }
+        Unit
     }
 
-    actual suspend fun clearAll() {
+    actual suspend fun clearAll() = withContext(Dispatchers.Main) {
         suspendCancellableCoroutine { cont ->
-            manager().removeAllCookies {
-                manager().flush()
-                cont.resume(Unit)
+            runCatching {
+                manager().removeAllCookies {
+                    runCatching { manager().flush() }
+                    if (cont.isActive) cont.resume(Unit)
+                }
+            }.onFailure {
+                if (cont.isActive) cont.resume(Unit)
             }
         }
     }
