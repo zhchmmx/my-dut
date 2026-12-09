@@ -149,14 +149,10 @@ fun AppRoot(navigator: Navigator, startTab: Int = 0) {
         } else if (module.id == "smart_xuegong") {
             navigator.openNative("smart_xuegong")
         } else if (module.id == "physique") {
-            navigator.openWeb(
-                url = SportsPlatform.officialUrl(
-                    raw = SportsPlatform.PATH_PHYSIQUE,
-                    type = "sports",
-                    verify = AuthManager.verify(context)
-                ),
-                title = "体质测评"
-            )
+            // 原版走 SportsWebActivity（MODE_VIEW + PATH_PHYSIQUE）：
+            // 它负责直连/网关切换、CAS 换票注入和平台会话捕获。
+            // 之前误改成 openWeb 且把裸路径当 URL，必然「网页打不开」。
+            navigator.openNative("physique")
         } else if (module.id == "campus_map") {
             // 地图走自带入口，不碰原版服务；定位由网页桥接管。
             navigator.openWeb(module.url, module.name)
