@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import com.zhchmmx.idutmaterial.data.DebugOverlay
+import com.zhchmmx.idutmaterial.data.LegacyPrefsMigration
 import com.zhchmmx.idutmaterial.data.SessionRefresher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,8 @@ class IDUTApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // 从 1.8.x 覆盖安装时先搬旧 SharedPreferences，再让 UI 读新存储。
+        LegacyPrefsMigration.migrate(this)
         CrashReporter.install(this)
         LaunchTrace.install(this)
         com.zhchmmx.idut.platform.AndroidContextHolder.appContext = this

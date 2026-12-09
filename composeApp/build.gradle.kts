@@ -81,13 +81,22 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        // 独立包名：KMP 版可与已上线的官方包名共存安装，互不覆盖。
-        applicationId = "com.zhchmmx.idutmaterial.kmp"
+        // 与正式版同包名，预览版覆盖安装后仍能继续升级到正式版。
+        applicationId = "com.zhchmmx.idutmaterial"
         minSdk = 26
         targetSdk = 34
-        // 与主分支同一套算法：主*10000 + 次*100 + 修。KMP 线固定领先一个次版本。
-        versionCode = 10900
-        versionName = "1.9.0"
+        // 预览版使用 10890–10898，正式 1.9.0 用 10900，保证预览版 -> 正式版可升级。
+        versionCode = 10890
+        versionName = "1.9.0-preview.1"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file("../keystore/idut-release.jks")
+            storePassword = "idutmaterial"
+            keyAlias = "idut"
+            keyPassword = "idutmaterial"
+        }
     }
 
     buildTypes {
@@ -97,8 +106,8 @@ android {
         }
         release {
             isMinifyEnabled = false
-            // KMP 分支暂用 debug 签名出 release 包，正式发布前再接正式 keystore。
-            signingConfig = signingConfigs.getByName("debug")
+            // 预览版也必须用正式签名，否则无法覆盖 1.8.x 正式版安装。
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
