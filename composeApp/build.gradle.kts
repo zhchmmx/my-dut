@@ -85,8 +85,9 @@ android {
         applicationId = "com.zhchmmx.idutmaterial.kmp"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "2.0.0-kmp"
+        // 与主分支同一套算法：主*10000 + 次*100 + 修。KMP 线固定领先一个次版本。
+        versionCode = 10900
+        versionName = "1.9.0"
     }
 
     buildTypes {

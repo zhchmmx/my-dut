@@ -1,6 +1,8 @@
 package com.zhchmmx.idutmaterial.data
 
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.core.content.FileProvider
 import com.zhchmmx.idutmaterial.compat.PlatformContext as Context
 import java.io.File
@@ -12,10 +14,40 @@ import java.net.URL
 actual suspend fun platformDownloadAndInstall(
     context: Context,
     info: UpdateInfo,
+    silent: Boolean,
     onProgress: (Int) -> Unit
 ): String? {
     val file = downloadWithMirrors(context, info, onProgress)
         ?: return "更新包下载失败，请检查网络后重试。"
+    if (silent) {
+        cleanOldApks(context, file)
+        return null
+    }
+    return install(context, file)
+}
+
+actual fun platformCachedUpdate(context: Context, version: String): Boolean =
+    apkFile(context, version).let { it.exists() && isZip(it) }
+
+actual fun platformOnValidatedWifi(context: Context): Boolean {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        ?: return false
+    val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+    // 校园 WiFi 未登录时没有真实外网，等验证通过再下载，避免白跑一轮镜像。
+    if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) return false
+    return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+}
+
+actual val platformSupportsSilentUpdate: Boolean = true
+
+actual fun platformInstallCached(context: Context, version: String): String? {
+    val file = apkFile(context, version)
+    if (!file.exists() || !isZip(file)) return "更新包不存在，请重新下载。"
+    return install(context, file)
+}
+
+private fun install(context: Context, file: File): String? {
     val uri = FileProvider.getUriForFile(
         context,
         "${context.packageName}.fileprovider",
@@ -28,6 +60,20 @@ actual suspend fun platformDownloadAndInstall(
     }
     return runCatching { context.startActivity(intent) }.exceptionOrNull()
         ?.let { "安装器没有打开，请稍后重试。" }
+}
+
+private fun apkFile(context: Context, version: String): File {
+    val dir = File(context.cacheDir, "updates").apply { mkdirs() }
+    val safeVersion = version.replace(Regex("[^A-Za-z0-9._-]"), "_")
+    return File(dir, "MyDUT-$safeVersion.apk")
+}
+
+private fun cleanOldApks(context: Context, keep: File) {
+    runCatching {
+        File(context.cacheDir, "updates").listFiles()?.forEach { file ->
+            if (file != keep) file.delete()
+        }
+    }
 }
 
 private fun downloadWithMirrors(
@@ -54,10 +100,8 @@ private fun downloadOne(
     version: String,
     onProgress: (Int) -> Unit
 ): File? {
-    val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-    val safeVersion = version.replace(Regex("[^A-Za-z0-9._-]"), "_")
-    val target = File(dir, "MyDUT-$safeVersion.apk")
-    val temp = File(dir, "MyDUT-$safeVersion.apk.part")
+    val target = apkFile(context, version)
+    val temp = File(target.parentFile, "${target.name}.part")
     var connection: HttpURLConnection? = null
     return try {
         connection = (URL(url).openConnection() as HttpURLConnection).apply {

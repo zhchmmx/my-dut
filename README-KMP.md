@@ -57,6 +57,11 @@ ci/kmp-ci.yml               CI 模板（复制到 .github/workflows/ 即启用�
 包名：Android `com.zhchmmx.idutmaterial.kmp`（debug 再加 `.debug`），iOS bundle id
 `com.zhchmmx.idutmaterial.kmp`——与已上线版本可共存安装。
 
+版本号：KMP 线固定领先主分支一个次版本（当前 `1.9.0` / versionCode `10900`，
+算法与主分支一致：主\*10000 + 次\*100 + 修）。主分支的功能改动按 KMP 架构
+移植进 `composeApp`（main 1.8.16/1.8.17 的消息已读+未读徽标、首页静默更新
+横幅已并入），不做 git merge。
+
 ## 构建
 
 需要 JDK 17；Android 需要 SDK 36；iOS 完整 framework/应用需要 macOS + Xcode 15+。
