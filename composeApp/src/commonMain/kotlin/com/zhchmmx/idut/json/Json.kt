@@ -43,6 +43,10 @@ class JSONObject {
 
     fun has(key: String): Boolean = map.containsKey(key)
 
+    fun isNull(key: String): Boolean = !map.containsKey(key) || map[key] == null || map[key] === NULL
+
+    fun getLong(key: String): Long = optLong(key, 0L)
+
     fun remove(key: String): JSONObject {
         map.remove(key)
         return this
@@ -147,6 +151,12 @@ class JSONArray {
         is String -> v
         is Number -> v.toString()
         is Boolean -> v.toString()
+        else -> fallback
+    }
+
+    fun optInt(index: Int, fallback: Int = 0): Int = when (val v = opt(index)) {
+        is Number -> v.toInt()
+        is String -> v.toIntOrNull() ?: fallback
         else -> fallback
     }
 

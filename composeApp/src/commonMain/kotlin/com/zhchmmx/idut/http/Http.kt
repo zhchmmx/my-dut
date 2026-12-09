@@ -11,6 +11,7 @@ import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.content.TextContent
@@ -40,7 +41,8 @@ object Http {
         val code: Int,
         val body: String,
         val finalUrl: String,
-        val error: String? = null
+        val error: String? = null,
+        val headers: Map<String, String> = emptyMap()
     )
 
     /**
@@ -108,9 +110,26 @@ object Http {
             } catch (e: Exception) {
                 ""
             }
-            return Result(code, text, currentUrl)
+            val headerMap = response.headers.entries()
+                .associate { it.key.lowercase() to it.value.firstOrNull().orEmpty() }
+            return Result(code, text, currentUrl, headers = headerMap)
         }
 
         return Result(508, "", currentUrl, "too many redirects")
+    }
+
+    data class BytesResult(val code: Int, val data: ByteArray, val error: String? = null)
+
+    /** 二进制下载（图标/横幅图片）。 */
+    suspend fun bytes(url: String, headers: Map<String, String> = emptyMap()): BytesResult {
+        return try {
+            val response: HttpResponse = client.request(url) {
+                method = HttpMethod.Get
+                headers.forEach { (k, v) -> header(k, v) }
+            }
+            BytesResult(response.status.value, response.readBytes())
+        } catch (t: Throwable) {
+            BytesResult(0, ByteArray(0), t.message)
+        }
     }
 }

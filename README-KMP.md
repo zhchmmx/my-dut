@@ -8,20 +8,31 @@
 
 main 分支与已上线的发布流程（tag 触发的 `release.yml`）不受本分支影响。
 
+## 迁移原则：原版界面原封不动
+
+原版 `app/src/main/java/com/zhchmmx/idutmaterial/**` 的 **全部 Compose 界面、主题、
+背景层、组件与数据层** 已整体迁入 `commonMain`，包名保持 `com.zhchmmx.idutmaterial`，
+**不做任何重设计**。Jetpack Compose 与 Compose Multiplatform 的写法差异通过一个极薄的
+`compat/` 替身层抹平（`Context`/`LocalContext`/`org.json`/`java.time`/`Log`/`Build` 等），
+屏幕代码本身与原版逐行对应。Android 侧渲染结果已用 Robolectric 截图与原版逐 Tab 核对一致
+（见 `composeApp/build/screenshots/`）。
+
 ## 工程结构
 
 ```
 composeApp/                 唯一的 KMP 模块（Android 应用 + iOS Framework）
-  src/commonMain/kotlin/com/zhchmmx/idut/
-    json/                   org.json 风格的跨平台 JSON 包装（kotlinx.serialization 底层）
-    util/                   SHA-256/HMAC（纯 Kotlin）、URL 编码、Prefs 存储
-    http/                   Ktor 请求层：手动重定向 + 每跳 Set-Cookie 收集（CAS 换票）
-    data/                   登录(CAS/skey/whistle 签名)、课表、成绩/考试、玉兰卡、消息
-    platform/               expect：Cookie 桥、RSA、隐藏 WebView、设备信息
-    ui/                     Compose Multiplatform 界面（Material 3）
-  src/androidMain/          actual：WebView/CookieManager/javax.crypto + MainActivity
-  src/iosMain/              actual：WKWebView/WKHTTPCookieStore/Security.framework
-  src/commonTest/           签名/JSON/URL 工具单元测试
+  src/commonMain/kotlin/com/zhchmmx/
+    idutmaterial/ui/        原版全部屏幕 + AppRoot + ScreenHosts + 组件 + HtmlCompat
+    idutmaterial/ui/theme/  原版 Theme / BackgroundLayer
+    idutmaterial/data/      原版全部 Repository / Store / Manager（IO 已转 Ktor suspend）
+    idutmaterial/notification/  通知 expect + ExamTimeParser
+    idutmaterial/web/       跨平台网页读取器
+    idutmaterial/compat/    替身层：Context/Time/Shims/UiBridge/PageBridges/NetworkProbe/Dialogs
+    idut/json|util|http|platform/  跨平台 JSON、纯 Kotlin 加密(MD5/AES-CFB/SHA256)、Ktor、expect
+  src/androidMain/          actual：Activity/Widget/通知/校园跑/WebView/javax.crypto + MainActivity
+  src/iosMain/              actual：WKWebView/WKHTTPCookieStore/Security/UNUserNotificationCenter
+                            + IosNavHub/IosRoot/IosWebScreen + IosLiveActivity(ActivityKit 桥)
+  src/androidUnitTest/      Robolectric 截图自查 + 加密 parity 测试
 iosApp/                     SwiftUI 壳 + Xcode 工程（调用 ComposeApp framework）
 app/                        旧 Android 单模块，保留作参考，不参与构建
 ci/kmp-ci.yml               CI 模板（复制到 .github/workflows/ 即启用，仅本分支触发）
@@ -29,38 +40,45 @@ ci/kmp-ci.yml               CI 模板（复制到 .github/workflows/ 即启用�
 
 ## 功能范围
 
-| 功能 | 状态 | 说明 |
-| --- | --- | --- |
-| 账号登录 | ✅ 双端 | userLoginCas + RSA 密码加密 + 官方 6 头签名 + 图片验证码 |
-| 登录态续期 | ✅ 双端 | skey（getSkeyInfo）与 CAS TGT（checkCasService）按官方半衰期规则续期 |
-| 课表 | ✅ 双端 | jxgl get-data + datum 路线，周次切换、本地缓存 |
-| 成绩 / 考试 | ✅ 双端 | 隐藏 WebView 注入 JS 抽取（Android=WebView，iOS=WKWebView），GPA 5.0 制 |
-| 玉兰卡余额 | ✅ 双端 | lightapp ecard 接口；充值/流水走官方 H5 |
-| 消息 | ✅ 双端 | setClientId + reSendMsgInfo + getMsgInfo 轮询，本地收件箱缓存 |
-| 校园服务网页 | ✅ 双端 | 内嵌 WebView/WKWebView，打开前注入 Cookie |
-| 外观 | ✅ 双端 | 强调色预设 + 深色模式 |
-| 桌面小组件 / 通知轮询 / 校园跑 / 扫码 / 虚拟卡 | ⛔ 暂未迁移 | Android 专属能力，请使用 main 分支版本 |
+| 功能 | Android | iOS | 说明 |
+| --- | --- | --- | --- |
+| 全部原版界面（首页/服务/消息/我的/登录/课表/成绩/考试/卡/设置/背景编辑…） | ✅ | ✅ | commonMain 原样迁移，设计一致 |
+| 账号登录 / 续期 | ✅ | ✅ | CAS + RSA + whistle 6 头签名 + 验证码 |
+| 课表 / 成绩 / 考试 / 玉兰卡 / 消息 | ✅ | ✅ | 数据层 commonMain，隐藏 WebView 双端 actual |
+| 校园服务网页 | ✅ | ✅ | WebView / WKWebView，注入 Cookie |
+| 外观 / 背景 / 强调色 | ✅ | ✅ | 原版 Theme/BackgroundLayer |
+| 通知 / 考试提醒 | ✅ | ✅ | Android NotificationManager；iOS UNUserNotificationCenter |
+| 实时活动（考试倒计时） | ✅ | 桥接 | Android 原生；iOS 提供 `IosLiveActivity` ActivityKit 桥，Swift 侧接 WidgetKit |
+| 桌面小组件 | ✅ | ⛔ | Android AppWidget；iOS 无对应系统能力（用实时活动/通知替代） |
+| 校园跑后台心跳 | ✅ | 桥接 | Android Service；iOS `CampusRunBridge` actual 占位 |
+| 扫码 / 虚拟卡二维码 | ✅ | ⚠️ | Android zxing；iOS `qrBitmap` 暂返回 null（见已知限制） |
+| 本机 IPv4 / 校园网判定 | ✅ | ⚠️ | iOS 统一走 WebVPN 入口，localIpv4 返回 null |
 
 包名：Android `com.zhchmmx.idutmaterial.kmp`（debug 再加 `.debug`），iOS bundle id
 `com.zhchmmx.idutmaterial.kmp`——与已上线版本可共存安装。
 
 ## 构建
 
-需要 JDK 17；Android 需要 SDK 36；iOS 需要 macOS + Xcode 15+。
+需要 JDK 17；Android 需要 SDK 36；iOS 完整 framework/应用需要 macOS + Xcode 15+。
 
 ```bash
 # Android debug APK
 ./gradlew :composeApp:assembleDebug
 
-# 单元测试（签名/JSON/URL 工具）
+# 单元测试（加密 parity + Robolectric 四 Tab 截图自查）
 ./gradlew :composeApp:testDebugUnitTest
 
-# iOS framework（仅 macOS；Linux/Windows 上 iOS target 自动禁用）
-./gradlew :composeApp:linkDebugFrameworkIosSimulatorArm64
+# iOS Kotlin klib（Linux/Windows 也可交叉编译验证，需带开关）
+./gradlew :composeApp:compileKotlinIosSimulatorArm64 \
+    -Pkotlin.native.enableKlibsCrossCompilation=true
 
-# iOS 应用：用 Xcode 打开 iosApp/iosApp.xcodeproj 直接 Run
-# （构建脚本会自动执行 :composeApp:embedAndSignAppleFrameworkForXcode）
+# iOS framework / 应用（仅 macOS）
+./gradlew :composeApp:linkDebugFrameworkIosSimulatorArm64
+# 用 Xcode 打开 iosApp/iosApp.xcodeproj 直接 Run
 ```
+
+> 不带 `-Pkotlin.native.enableKlibsCrossCompilation=true` 时，非 macOS 上 iOS task 会被
+> 标记 SKIPPED（`gradle.properties` 里 `kotlin.native.ignoreDisabledTargets=true`）。
 
 CI 模板在 `ci/kmp-ci.yml`：推送本分支时跑 Android 编译+测试，并在 macOS runner 上
 编译 iOS framework 与 iosApp（免签名模拟器构建）。
@@ -72,23 +90,27 @@ CI 模板在 `ci/kmp-ci.yml`：推送本分支时跑 Android 编译+测试，并
 
 ## 关键移植决策
 
-- **签名/加密**：whistle 6 头签名的 HMAC-SHA256 用纯 Kotlin 实现（双端一致，避免
-  iOS CommonCrypto cinterop）；登录密码 RSA/PKCS1 加密 Android 走 javax.crypto，
+- **界面零重设计**：原版 Compose 代码整体进 commonMain；仅把 JVM 专用 API 换成 compat
+  替身或跨平台等价实现（`Dispatchers.IO`→`Default`、`System.currentTimeMillis`→`nowMillis`、
+  `org.json`→`idut.json`、`android.text.Html`/`AnnotatedString.fromHtml`→`HtmlCompat`、
+  `java.util.LinkedHashMap` LRU→手写 LRU 等）。
+- **签名/加密**：whistle HMAC-SHA256、体育 MD5 与 WebVPN AES-CFB 全部纯 Kotlin 实现
+  （双端逐字节一致，附 JVM parity 测试）；登录 RSA/PKCS1 Android 走 javax.crypto、
   iOS 走 Security.framework（同一把公钥的 PKCS#1 DER）。
-- **Cookie**：Android 直接读写 `CookieManager`；iOS 写 `WKHTTPCookieStore` 并维护
-  内存镜像供 HTTP 层同步读取，网页关闭时把新 Cookie（如网页登录的 CASTGC）同步回镜像。
-- **网络**：Ktor（OkHttp/Darwin 引擎），关闭自动重定向，逐跳收集 Set-Cookie 并重算
-  Cookie 头——与原版 HttpURLConnection 行为一致，保证 CAS 多跳换票不丢票。
-- **网关参数**：`device_type/platform/app_version` 保持官方 Android 客户端取值以通过
-  学校网关校验；`os_version/phone_type` 反映真实设备。
-- **成绩/考试**：沿用原版「隐藏 WebView + JS 抽取」路线，轮询逻辑在 commonMain，
-  平台只提供 load/evalJs 原语。
+- **Cookie**：Android 读写 `CookieManager`；iOS 写 `WKHTTPCookieStore` + 内存镜像，
+  网页关闭时把新 Cookie 同步回镜像。
+- **网络**：Ktor（OkHttp/Darwin），关闭自动重定向、逐跳收集 Set-Cookie 并重算 Cookie 头，
+  与原版 HttpURLConnection 行为一致，保证 CAS 多跳换票不丢票。
+- **Android 独有能力**：一律 `expect/actual`。iOS 给对应 actual（通知=UNUserNotificationCenter、
+  实时活动=ActivityKit 桥、网页=WKWebView）；无对应系统能力的（桌面小组件）在 iOS 侧降级。
 
 ## 已知限制
 
-- iOS 端无法在本改造环境（Linux）编译验证（Kotlin/Native 的 Apple target 需要 macOS）。
-  Android 侧 `assembleDebug` + 全部单元测试已通过；iOS 侧代码经过静态审查，
-  启用 `ci/kmp-ci.yml` 后由 macOS runner 验证构建，运行时行为（尤其 WKWebView
-  隐藏抽取）建议在真机/模拟器上回归。
-- 提醒/后台轮询开关仅持久化偏好，未接系统通知。
+- iOS 的 **Kotlin klib 已在本环境（Linux）交叉编译通过**；但完整 framework 链接与
+  iosApp 运行仍需 macOS + Xcode，运行时行为（尤其 WKWebView 隐藏抽取、ActivityKit）
+  建议在真机/模拟器回归。
+- iOS `qrBitmap`（虚拟卡/扫码二维码）暂返回 null：CoreImage `CIQRCodeGenerator` 的
+  Kotlin/Native 绑定在本版本不可用，且未引入纯 Kotlin QR 编码器。Android 不受影响。
+- iOS `patternImage`（背景纹理）返回 null，背景回退纯色/渐变；`localIpv4` 返回 null、
+  网络状态按可达处理（不做 NWPathMonitor 常驻监听）。
 - 与官方 i大工 的账号登录互斥问题与原版一致（学校服务端限制）。

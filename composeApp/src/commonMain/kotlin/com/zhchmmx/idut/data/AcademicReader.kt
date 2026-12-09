@@ -4,16 +4,17 @@ import com.zhchmmx.idut.json.JSONArray
 import com.zhchmmx.idut.json.JSONObject
 import com.zhchmmx.idut.json.JSONTokener
 import com.zhchmmx.idut.platform.createHiddenWebEngine
+import com.zhchmmx.idutmaterial.data.AuthManager
+import com.zhchmmx.idutmaterial.data.ExamData
+import com.zhchmmx.idutmaterial.data.ExamRecord
+import com.zhchmmx.idutmaterial.data.GradeCourse
+import com.zhchmmx.idutmaterial.data.GradeData
+import com.zhchmmx.idutmaterial.data.SessionRefresher
+import com.zhchmmx.idutmaterial.compat.platformContext
+import com.zhchmmx.idutmaterial.web.AcademicKind
+import com.zhchmmx.idutmaterial.web.AcademicLoadResult
 import kotlinx.coroutines.delay
 
-enum class AcademicKind { GRADE, EXAM }
-
-sealed interface AcademicLoadResult {
-    data class Grade(val data: GradeData) : AcademicLoadResult
-    data class Exam(val data: ExamData) : AcademicLoadResult
-    data class NeedLogin(val message: String) : AcademicLoadResult
-    data class Error(val message: String) : AcademicLoadResult
-}
 
 /**
  * 成绩 / 考试读取（自 Android 版 AcademicWebReader 移植）。
@@ -39,11 +40,11 @@ object AcademicReader {
         }
 
     suspend fun read(kind: AcademicKind): AcademicLoadResult {
-        if (!AuthManager.isLoggedIn()) {
+        if (!AuthManager.isLoggedIn(platformContext())) {
             return AcademicLoadResult.NeedLogin("请先登录")
         }
-        SessionRefresher.ensure()
-        AuthManager.injectSession()
+        SessionRefresher.ensure(platformContext())
+        AuthManager.injectSession(platformContext())
 
         val engine = createHiddenWebEngine(DESKTOP_UA)
         try {
@@ -57,10 +58,10 @@ object AcademicReader {
 
             while (true) {
                 if (attempts >= MAX_ATTEMPTS) {
-                    if (timeoutCycles < 2 && AuthManager.isLoggedIn()) {
+                    if (timeoutCycles < 2 && AuthManager.isLoggedIn(platformContext())) {
                         timeoutCycles += 1
                         attempts = 0
-                        AuthManager.injectSession()
+                        AuthManager.injectSession(platformContext())
                         delay(1200)
                         engine.load(targetUrl(kind))
                         delay(650)
@@ -86,10 +87,10 @@ object AcademicReader {
                         // 刚打开就撞到 SSO 登录页，很多次只是 CAS 多跳还没走完。
                         if (attempts <= 2) {
                             delay(900)
-                        } else if (loginCycles < 2 && AuthManager.isLoggedIn()) {
+                        } else if (loginCycles < 2 && AuthManager.isLoggedIn(platformContext())) {
                             loginCycles += 1
                             attempts = 0
-                            AuthManager.injectSession()
+                            AuthManager.injectSession(platformContext())
                             delay(1200)
                             engine.load(targetUrl(kind))
                             delay(650)

@@ -112,3 +112,30 @@ fun resolveUrl(base: String, location: String): String {
     }
     return origin + "/" + segments.joinToString("/")
 }
+/** java.net.URI 的常用部件（scheme/host/port/rawPath/rawQuery/rawFragment），跨平台。 */
+data class UrlParts(
+    val scheme: String,
+    val host: String,
+    val port: Int,
+    val rawPath: String,
+    val rawQuery: String?,
+    val rawFragment: String?
+)
+
+fun parseUrlParts(url: String): UrlParts {
+    val schemeEnd = url.indexOf("://")
+    val scheme = if (schemeEnd >= 0) url.substring(0, schemeEnd) else "https"
+    var rest = if (schemeEnd >= 0) url.substring(schemeEnd + 3) else url
+    var fragment: String? = null
+    val hashIdx = rest.indexOf('#')
+    if (hashIdx >= 0) { fragment = rest.substring(hashIdx + 1); rest = rest.substring(0, hashIdx) }
+    var query: String? = null
+    val qIdx = rest.indexOf('?')
+    if (qIdx >= 0) { query = rest.substring(qIdx + 1); rest = rest.substring(0, qIdx) }
+    val pathStart = rest.indexOf('/')
+    val authority = if (pathStart >= 0) rest.substring(0, pathStart) else rest
+    val path = if (pathStart >= 0) rest.substring(pathStart) else ""
+    val host = authority.substringBefore(':')
+    val port = authority.substringAfter(':', "").toIntOrNull() ?: -1
+    return UrlParts(scheme, host, port, path, query, fragment)
+}

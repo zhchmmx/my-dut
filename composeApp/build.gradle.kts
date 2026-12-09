@@ -41,6 +41,7 @@ kotlin {
             implementation("io.ktor:ktor-client-core:3.1.3")
             implementation("com.russhwolf:multiplatform-settings:1.3.0")
             implementation("com.russhwolf:multiplatform-settings-no-arg:1.3.0")
+            implementation("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.9.0")
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
@@ -50,15 +51,33 @@ kotlin {
             implementation("io.ktor:ktor-client-okhttp:3.1.3")
             implementation("androidx.activity:activity-compose:1.9.0")
             implementation("androidx.core:core-ktx:1.13.1")
+            implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.0")
+            implementation("com.google.android.material:material:1.12.0")
+            // 只用它生成虚拟卡二维码，扫码已经换成 CameraX + ML Kit
+            implementation("com.google.zxing:core:3.4.1")
+            implementation("androidx.camera:camera-core:1.4.2")
+            implementation("androidx.camera:camera-camera2:1.4.2")
+            implementation("androidx.camera:camera-lifecycle:1.4.2")
+            implementation("androidx.camera:camera-view:1.4.2")
+            implementation("com.google.mlkit:barcode-scanning:17.3.0")
         }
         iosMain.dependencies {
             implementation("io.ktor:ktor-client-darwin:3.1.3")
+        }
+        val androidUnitTest by getting {
+            dependencies {
+                implementation("org.robolectric:robolectric:4.14.1")
+                implementation("androidx.test:core:1.6.1")
+                implementation("androidx.compose.ui:ui-test-junit4:1.8.2")
+                implementation("androidx.activity:activity-compose:1.9.0")
+                implementation("androidx.startup:startup-runtime:1.1.1")
+            }
         }
     }
 }
 
 android {
-    namespace = "com.zhchmmx.idut"
+    namespace = "com.zhchmmx.idutmaterial"
     compileSdk = 36
 
     defaultConfig {
@@ -98,4 +117,16 @@ android {
         abortOnError = false
         checkReleaseBuilds = false
     }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { test ->
+                test.maxHeapSize = "1g"
+            }
+        }
+    }
+}
+dependencies {
+    debugImplementation("androidx.compose.ui:ui-test-manifest:1.8.2")
 }
