@@ -8,8 +8,11 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -169,6 +172,23 @@ actual suspend fun createHiddenWebEngine(userAgent: String): HiddenWebEngine =
         view.alpha = 0.01f
         view.isClickable = false
         view.isFocusable = false
+
+        // 必须显式给 WebViewClient：没有它时 WebView 会把每一次导航交给系统处理，
+        // 未登录时页面 302 到 CAS，就会反复拉起系统浏览器。
+        view.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(
+                view: WebView,
+                request: WebResourceRequest
+            ): Boolean {
+                // http/https 留在本 WebView 里自己加载；其它 scheme 直接吞掉。
+                val scheme = request.url.scheme?.lowercase()
+                return scheme != "http" && scheme != "https" && scheme != "about"
+            }
+        }
+        // window.open / target=_blank 一律在当前 WebView 消化，避免外部化。
+        view.settings.javaScriptCanOpenWindowsAutomatically = false
+        view.settings.setSupportMultipleWindows(false)
+        view.webChromeClient = WebChromeClient()
 
         if (activity != null) {
             // 与原工程一致：移出屏幕但挂在 Activity 上，保证页面正常渲染与执行 JS。
