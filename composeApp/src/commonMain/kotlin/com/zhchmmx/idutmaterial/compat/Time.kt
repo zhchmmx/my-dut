@@ -263,6 +263,23 @@ private fun nowMillisCompat(): Long = Clock.System.now().toEpochMilliseconds()
 private fun modDay(seconds: Long): Int = (((seconds % 86400) + 86400) % 86400).toInt()
 
 /** String.format(Locale, …) 的替身：覆盖原工程用到的 %f/%d/%X/%s 规格。 */
+/**
+ * %x / %X 的无符号语义，与 java.util.Formatter 对齐：
+ * Byte 按低 8 位、Short 按低 16 位、Int/Long 负数按补码全宽输出。
+ * （直接 toLong().toString(16) 对负数会得到 "-1" 这种错误结果。）
+ */
+private fun hexText(arg: Any?, upper: Boolean): String {
+    val text = when (arg) {
+        is Byte -> (arg.toInt() and 0xff).toString(16)
+        is Short -> (arg.toInt() and 0xffff).toString(16)
+        is Int -> arg.toUInt().toString(16)
+        is Long -> arg.toULong().toString(16)
+        is Number -> arg.toLong().toString(16)
+        else -> arg?.toString() ?: "null"
+    }
+    return if (upper) text.uppercase() else text
+}
+
 fun formatString(locale: Locale, format: String, vararg args: Any?): String {
     val sb = StringBuilder()
     var i = 0
@@ -285,8 +302,8 @@ fun formatString(locale: Locale, format: String, vararg args: Any?): String {
                 fixed(v, p)
             }
             "d" -> ((arg as? Number)?.toLong() ?: 0L).toString()
-            "X" -> ((arg as? Number)?.toLong() ?: 0L).toString(16).uppercase()
-            "x" -> ((arg as? Number)?.toLong() ?: 0L).toString(16)
+            "X" -> hexText(arg, upper = true)
+            "x" -> hexText(arg, upper = false)
             "s" -> arg?.toString() ?: "null"
             else -> arg?.toString() ?: "null"
         }

@@ -83,7 +83,7 @@ class CardBalanceWebReader(
     fun start() {
         if (finished) return
         job = readerScope.launch {
-            val eng = runCatching { createHiddenWebEngine(WebUa.DEFAULT + WebUa.WEISHAO_UA_SUFFIX) }
+            val eng = runCatching { createHiddenWebEngine(activity, WebUa.DEFAULT + WebUa.WEISHAO_UA_SUFFIX) }
                 .getOrNull()
             if (eng == null || finished) {
                 if (!finished) { finished = true; onFailure() }
@@ -170,7 +170,7 @@ class NetworkWebReader(
     fun start() {
         if (finished) return
         job = readerScope.launch {
-            val eng = runCatching { createHiddenWebEngine(WebUa.DEFAULT + WebUa.WEISHAO_UA_SUFFIX) }
+            val eng = runCatching { createHiddenWebEngine(activity, WebUa.DEFAULT + WebUa.WEISHAO_UA_SUFFIX) }
                 .getOrNull()
             if (eng == null || finished) {
                 if (!finished) { finished = true; onFailure("网页加载失败") }

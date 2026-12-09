@@ -1,5 +1,7 @@
 package com.zhchmmx.idut.platform
 
+import com.zhchmmx.idutmaterial.compat.WebHost
+
 /** 设备信息：whistle 公共参数里的 os_version / phone_type。 */
 expect object DeviceInfo {
     val osVersion: String
@@ -42,4 +44,4 @@ expect class HiddenWebEngine {
     suspend fun destroy()
 }
 
-expect suspend fun createHiddenWebEngine(userAgent: String): HiddenWebEngine
+expect suspend fun createHiddenWebEngine(host: WebHost?, userAgent: String): HiddenWebEngine

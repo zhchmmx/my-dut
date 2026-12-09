@@ -14,6 +14,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import com.zhchmmx.idutmaterial.compat.WebHost
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -42,6 +43,11 @@ object AndroidContextHolder {
     }
 
     fun activity(): Activity? = activityRef?.get()
+
+    /** 只在「当前记着的就是它」时才清掉，避免后开页面把前面的引用误删。 */
+    fun clearActivity(activity: Activity) {
+        if (activityRef?.get() === activity) activityRef = null
+    }
 }
 
 actual object CookieBridge {
@@ -149,9 +155,11 @@ actual class HiddenWebEngine internal constructor(
 }
 
 @SuppressLint("SetJavaScriptEnabled")
-actual suspend fun createHiddenWebEngine(userAgent: String): HiddenWebEngine =
+actual suspend fun createHiddenWebEngine(host: WebHost?, userAgent: String): HiddenWebEngine =
     withContext(Dispatchers.Main) {
-        val activity = AndroidContextHolder.activity()
+        // 隐藏 WebView 必须挂在「当前正在显示的 Activity」上，挂到已停止的页面上
+        // 时 WebView 会被系统暂停渲染，页面永远加载不完，JS 也抽不到数据。
+        val activity = (host as? Activity) ?: AndroidContextHolder.activity()
         val context = activity ?: AndroidContextHolder.appContext
         val view = WebView(context)
         CookieManager.getInstance().apply {

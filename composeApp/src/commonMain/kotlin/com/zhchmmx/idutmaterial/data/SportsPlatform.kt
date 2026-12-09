@@ -122,8 +122,14 @@ object SportsPlatform {
     }
 
     private fun ByteArray.toHex(): String {
+        // 必须按无符号输出：byte.toLong() 对负数字节会得到 "-1"，
+        // 拼出来的 hex 整体错位，体育平台验签直接失败。
+        val digits = "0123456789abcdef"
         val out = StringBuilder(size * 2)
-        for (byte in this) out.append(formatString(Locale.ROOT, "%02x", byte))
+        for (byte in this) {
+            val v = byte.toInt() and 0xff
+            out.append(digits[v ushr 4]).append(digits[v and 0x0f])
+        }
         return out.toString()
     }
 }

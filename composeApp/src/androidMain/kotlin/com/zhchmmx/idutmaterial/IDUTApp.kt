@@ -40,6 +40,7 @@ class IDUTApp : Application() {
 
             override fun onActivityResumed(activity: Activity) {
                 LaunchTrace.mark("activity-resumed:" + activity.javaClass.simpleName)
+                com.zhchmmx.idut.platform.AndroidContextHolder.setActivity(activity)
                 val now = SystemClock.elapsedRealtime()
                 if (now - lastSessionRefresh < 10 * 60 * 1000L) return
                 lastSessionRefresh = now
@@ -51,7 +52,9 @@ class IDUTApp : Application() {
             override fun onActivityPaused(activity: Activity) = Unit
             override fun onActivityStopped(activity: Activity) = Unit
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
-            override fun onActivityDestroyed(activity: Activity) = Unit
+            override fun onActivityDestroyed(activity: Activity) {
+                com.zhchmmx.idut.platform.AndroidContextHolder.clearActivity(activity)
+            }
         })
         LaunchTrace.mark("lifecycle-callbacks-registered")
     }

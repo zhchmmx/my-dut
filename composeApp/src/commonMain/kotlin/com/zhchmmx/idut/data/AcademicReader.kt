@@ -11,6 +11,7 @@ import com.zhchmmx.idutmaterial.data.GradeCourse
 import com.zhchmmx.idutmaterial.data.GradeData
 import com.zhchmmx.idutmaterial.data.SessionRefresher
 import com.zhchmmx.idutmaterial.compat.platformContext
+import com.zhchmmx.idutmaterial.compat.webHostOrNull
 import com.zhchmmx.idutmaterial.web.AcademicKind
 import com.zhchmmx.idutmaterial.web.AcademicLoadResult
 import kotlinx.coroutines.delay
@@ -46,7 +47,7 @@ object AcademicReader {
         SessionRefresher.ensure(platformContext())
         AuthManager.injectSession(platformContext())
 
-        val engine = createHiddenWebEngine(DESKTOP_UA)
+        val engine = createHiddenWebEngine(webHostOrNull(platformContext()), DESKTOP_UA)
         try {
             engine.load(targetUrl(kind))
             delay(650)

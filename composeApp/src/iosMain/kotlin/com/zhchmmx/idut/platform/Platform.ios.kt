@@ -1,6 +1,7 @@
 package com.zhchmmx.idut.platform
 
 import com.zhchmmx.idut.util.nowMillis
+import com.zhchmmx.idutmaterial.compat.WebHost
 import com.zhchmmx.idut.util.urlHost
 import kotlinx.cinterop.CPointerVarOf
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -253,7 +254,7 @@ actual class HiddenWebEngine internal constructor(private val view: WKWebView) {
 }
 
 @OptIn(ExperimentalForeignApi::class)
-actual suspend fun createHiddenWebEngine(userAgent: String): HiddenWebEngine =
+actual suspend fun createHiddenWebEngine(host: WebHost?, userAgent: String): HiddenWebEngine =
     withContext(Dispatchers.Main) {
         val configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = WKWebsiteDataStore.defaultDataStore()
