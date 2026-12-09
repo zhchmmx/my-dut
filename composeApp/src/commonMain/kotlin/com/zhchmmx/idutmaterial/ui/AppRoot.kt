@@ -30,6 +30,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.zhchmmx.idutmaterial.compat.LocalContext
 import com.zhchmmx.idutmaterial.compat.PlatformContext
+import com.zhchmmx.idutmaterial.compat.awaitFirstFrame
 import com.zhchmmx.idutmaterial.compat.toast
 import com.zhchmmx.idutmaterial.data.AuthManager
 import com.zhchmmx.idutmaterial.data.CampusModule
@@ -73,9 +74,13 @@ fun AppRoot(navigator: Navigator, startTab: Int = 0) {
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
+        // 首帧之后再做网络/初始化，避免冷启动时把启动页拖住。
+        awaitFirstFrame()
         UpdateManager.check(context, manual = false)
     }
     LaunchedEffect(Unit) {
+        // CookieManager / WebView 首次初始化可能耗时数百毫秒到数秒，必须等首帧绘制完。
+        awaitFirstFrame()
         AuthManager.injectSession(context)
         LoginBus.refresh(context)
         // 应用在前台时每分钟同步一次消息；后台由平台调度兜底。

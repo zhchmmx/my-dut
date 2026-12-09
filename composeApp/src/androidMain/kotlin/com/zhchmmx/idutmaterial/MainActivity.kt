@@ -6,14 +6,13 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.Choreographer
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.zhchmmx.idut.platform.AndroidContextHolder
-import com.zhchmmx.idutmaterial.data.AuthManager
-import com.zhchmmx.idutmaterial.data.LoginBus
 import com.zhchmmx.idutmaterial.notification.MessageNotifications
 import com.zhchmmx.idutmaterial.ui.AppRoot
 import com.zhchmmx.idutmaterial.ui.Navigator
@@ -32,15 +31,39 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         AndroidContextHolder.appContext = applicationContext
         AndroidContextHolder.setActivity(this)
-        AuthManager.injectSession(this)
-        LoginBus.refresh(this)
+        LaunchTrace.mark("main-oncreate")
         val openMessages = intent?.getBooleanExtra(MessageNotifications.EXTRA_OPEN_MESSAGES, false) == true
+
+        // 上一轮卡在启动页：先把上轮追踪显示出来（可截图），用户点“继续启动”再进 App。
+        if (LaunchTrace.lastRunStuck) {
+            setContent {
+                IdutTheme {
+                    StartupTraceScreen(
+                        trace = LaunchTrace.lastRunTrace,
+                        onContinue = {
+                            // 记为已过首帧，避免下次启动又被诊断页拦住。
+                            LaunchTrace.mark("first-frame")
+                            recreate()
+                        }
+                    )
+                }
+            }
+            return
+        }
+
+        // 先挂界面，保证首帧尽快画出来；会话注入/通知权限等放到首帧之后。
         setContent {
             IdutTheme {
                 AppRoot(navigator = Navigator(this), startTab = if (openMessages) 1 else 0)
             }
         }
-        requestNotificationPermissionIfNeeded()
+        LaunchTrace.mark("content-set")
+
+        Choreographer.getInstance().postFrameCallback {
+            LaunchTrace.mark("first-frame")
+            AndroidStartup.runAfterFirstFrame(application)
+            requestNotificationPermissionIfNeeded()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
