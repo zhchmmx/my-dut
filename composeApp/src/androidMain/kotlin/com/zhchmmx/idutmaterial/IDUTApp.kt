@@ -25,6 +25,7 @@ class IDUTApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashReporter.install(this)
         com.zhchmmx.idut.platform.AndroidContextHolder.appContext = this
         runCatching {
             CookieManager.getInstance().setAcceptCookie(true)

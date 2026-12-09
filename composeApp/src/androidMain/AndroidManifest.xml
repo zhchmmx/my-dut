@@ -50,6 +50,12 @@
         </activity>
 
         <activity
+            android:name=".CrashActivity"
+            android:exported="false"
+            android:label="崩溃诊断"
+            android:theme="@style/Theme.IdutMaterial" />
+
+        <activity
             android:name=".SettingsActivity"
             android:exported="false"
             android:label="设置"
