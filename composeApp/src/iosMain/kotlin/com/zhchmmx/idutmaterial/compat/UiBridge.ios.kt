@@ -280,7 +280,7 @@ actual fun prepareBackgroundImage(bytes: ByteArray, maxEdge: Int): ByteArray? = 
 actual fun patternImage(name: String): ImageBitmap? = runCatching {
     val path = platform.Foundation.NSBundle.mainBundle.pathForResource(name, ofType = "png")
         ?: return@runCatching null
-    val data = NSData.dataWithContentsOfFile(path) ?: return@runCatching null
+    val data = NSData.create(contentsOfFile = path) ?: return@runCatching null
     Image.makeFromEncoded(data.toByteArrayCompat()).toComposeImageBitmap()
 }.getOrNull()
 
