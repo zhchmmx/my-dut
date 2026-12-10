@@ -86,6 +86,7 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
 
     LaunchedEffect(route) {
         AuthManager.injectSession(context)
+        CookieBridge.flush()
         ready = true
         controller.load(target)
         targetRequested = true

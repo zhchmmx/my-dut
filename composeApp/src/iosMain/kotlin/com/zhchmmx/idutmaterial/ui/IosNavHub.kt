@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.zhchmmx.idut.platform.CookieBridge
 import com.zhchmmx.idutmaterial.compat.LocalContext
 import com.zhchmmx.idutmaterial.compat.refreshIosNotificationStatus
 import com.zhchmmx.idutmaterial.compat.requestNotificationPermission
@@ -196,6 +197,9 @@ private fun IosWebScreen(route: IosRoute.Web, onBack: () -> Unit) {
         // Android 的 WebActivity 在加载首屏前会注入 Cookie；iOS 必须同样先做，
         // 否则玉兰卡/教务这类依赖 CAS 会话的页面会直接跳到 404 或登录页。
         AuthManager.injectSession(context)
+        // WKHTTPCookieStore 是异步写入；等 Cookie 真正落盘再加载首屏，
+        // 否则玉兰卡/教务会拿着空会话直接跳到 404 或登录页。
+        CookieBridge.flush()
         ready = true
         controller.load(route.url)
     }

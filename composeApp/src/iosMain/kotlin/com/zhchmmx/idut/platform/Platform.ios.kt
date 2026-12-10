@@ -102,10 +102,12 @@ actual object CookieBridge {
             nsUrl
         ).mapNotNull { it as? NSHTTPCookie }
         if (cookies.isEmpty()) return
+        // 先把 pending 记上，再切主线程；否则从后台线程调用时，flush()
+        // 会在主线程任务真正执行前看到 pending == 0，提前放行登录态注入。
+        pending += cookies.size
         runOnMain {
             val target = store()
             for (cookie in cookies) {
-                pending += 1
                 target.setCookie(cookie) { pending -= 1 }
             }
         }
@@ -167,7 +169,10 @@ actual object CookieBridge {
     }
 
     actual suspend fun flush() {
-        while (pending > 0) delay(20)
+        // WKHTTPCookieStore 的写入是异步回调；给一个上限，避免 WebKit
+        // 偶发不回调时把打开网页的协程永久卡住。
+        val deadline = nowMillis() + 3_000L
+        while (pending > 0 && nowMillis() < deadline) delay(20)
     }
 
     actual suspend fun clearAll() {
