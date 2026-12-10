@@ -110,7 +110,7 @@ class JSONObject {
 
     companion object {
         /** org.json 的 NULL 哨兵：opt 遇到 JSON null 时返回它而不是 Kotlin null。 */
-        val NULL: Any = object {
+        internal val NULL: Any = object {
             override fun toString(): String = "null"
         }
     }
