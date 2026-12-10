@@ -1,5 +1,9 @@
 # My大工
 
+> **本分支（kmp-migration）是 Kotlin Multiplatform 改造版**：Android + iOS 双 target，
+> Compose Multiplatform 共享 UI 与业务逻辑。工程结构与构建方式见 [README-KMP.md](README-KMP.md)。
+> 下文为 main 分支 Android 版的原始文档，保留作参考；旧 `app/` 模块在本分支不参与构建。
+
 一个用 **Kotlin + Jetpack Compose + Material 3** 重写的校园客户端。
 
 课表、考试安排、玉兰卡余额和校园跑状态使用原生 Compose 界面；成绩查询、智慧图书馆、办事大厅、体质测评等**原样承载学校业务网页**。原生部分负责 Material Design 外壳、导航、登录态和 WebView 体验——数据始终来自学校系统。
