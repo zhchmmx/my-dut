@@ -1,6 +1,34 @@
 name: Release
 
 on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "版本名，例如 1.9.0"
+        required: true
+        default: "1.9.0"
+      version_code:
+        description: "Android versionCode，例如 10900"
+        required: true
+        default: "10900"
+      release_notes:
+        description: "更新日志（可先写一行，发布后也能在 Release 页面编辑）"
+        required: false
+        default: "KMP 正式版 1.9.0。支持从 1.8.x 覆盖升级并保留数据。"
+      publish:
+        description: "构建通过后发布 GitHub Release；测试 workflow 时请不要勾选"
+        type: boolean
+        required: false
+        default: false
+      build_ios:
+        description: "同时构建 iOS unsigned IPA"
+        type: boolean
+        required: false
+        default: false
+      ios_build_number:
+        description: "iOS build number（整数，用于区分重复构建）"
+        required: false
+        default: "1"
   push:
     tags:
       - "v*"
@@ -9,7 +37,7 @@ permissions:
   contents: write
 
 jobs:
-  build-and-release:
+  android-release:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -32,33 +60,137 @@ jobs:
           mkdir -p keystore
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > keystore/idut-release.jks
 
-      - name: Set version from tag
+      - name: Resolve version
+        id: version
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          MAJOR="$(echo "$VERSION" | cut -d. -f1)"
-          MINOR="$(echo "$VERSION" | cut -d. -f2)"
-          PATCH="$(echo "$VERSION" | cut -d. -f3)"
-          CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
-          echo "Building $VERSION ($CODE)"
-          sed -i -E "s/versionCode = [0-9]+/versionCode = ${CODE}/" app/build.gradle.kts
-          sed -i -E "s/versionName = \"[^\"]+\"/versionName = \"${VERSION}\"/" app/build.gradle.kts
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION_NAME="${{ inputs.version_name }}"
+            VERSION_CODE="${{ inputs.version_code }}"
+          else
+            VERSION_NAME="${GITHUB_REF_NAME#v}"
+            VERSION_CODE=""
+          fi
+
+          if ! [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::version_name 必须是 x.y.z 格式"
+            exit 1
+          fi
+          if [ -z "$VERSION_CODE" ]; then
+            MAJOR="$(echo "$VERSION_NAME" | cut -d. -f1)"
+            MINOR="$(echo "$VERSION_NAME" | cut -d. -f2)"
+            PATCH="$(echo "$VERSION_NAME" | cut -d. -f3)"
+            VERSION_CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
+          fi
+          if ! [[ "$VERSION_CODE" =~ ^[0-9]+$ ]]; then
+            echo "::error::version_code 必须是整数"
+            exit 1
+          fi
+
+          echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Set version in composeApp
+        run: |
+          sed -i -E "s/versionCode = [0-9]+/versionCode = ${{ steps.version.outputs.code }}/" composeApp/build.gradle.kts
+          sed -i -E "s/versionName = \"[^\"]+\"/versionName = \"${{ steps.version.outputs.name }}\"/" composeApp/build.gradle.kts
+          grep -nE 'versionCode|versionName' composeApp/build.gradle.kts | head
 
       - name: Build release APK
-        run: ./gradlew assembleRelease --no-daemon
+        run: |
+          ./gradlew :composeApp:assembleRelease --no-daemon \
+            -Dorg.gradle.jvmargs=-Xmx3g -Dkotlin.daemon.jvmargs=-Xmx2g
 
       - name: Prepare release asset
-        run: cp app/build/outputs/apk/release/app-release.apk MyDUT.apk
+        run: |
+          APK="$(find composeApp/build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1)"
+          if [ -z "$APK" ]; then
+            echo "::error::没有找到 composeApp release APK"
+            exit 1
+          fi
+          cp "$APK" MyDUT.apk
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs MyDUT.apk
+          fi
+          ls -lh MyDUT.apk
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyDUT-v${{ steps.version.outputs.name }}
+          path: MyDUT.apk
+          retention-days: 30
 
       - name: Publish GitHub Release
+        if: github.event_name == 'push' || inputs.publish
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: MyDUT ${{ github.ref_name }}
-          body: |
-            自动构建的 MyDUT ${{ github.ref_name }}。
-
-            - 版本号由 tag 自动写入
-            - 下载资产固定为 MyDUT.apk
-          files: MyDUT.apk
-          draft: false
+          tag_name: v${{ steps.version.outputs.name }}
+          name: MyDUT v${{ steps.version.outputs.name }}
+          body: ${{ inputs.release_notes || format('MyDUT v{0} 正式版。', steps.version.outputs.name) }}
           prerelease: false
+          draft: false
+          make_latest: true
+          files: MyDUT.apk
+
+  ios-unsigned-ipa:
+    if: inputs.build_ios
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build unsigned archive
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+          BUILD_NUMBER: ${{ inputs.ios_build_number }}
+        run: |
+          if ! [[ "$BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
+            echo "::error::ios_build_number 必须是整数"
+            exit 1
+          fi
+          xcodebuild \
+            -project iosApp/iosApp.xcodeproj \
+            -scheme iosApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/MyDUT.xcarchive" \
+            archive \
+            MARKETING_VERSION="$VERSION_NAME" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM=""
+
+      - name: Package unsigned IPA
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          APP="$RUNNER_TEMP/MyDUT.xcarchive/Products/Applications/MyDUT.app"
+          if [ ! -d "$APP" ]; then
+            echo "::error::没有找到 MyDUT.app"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP"
+          zip -qry "MyDUT-${VERSION_NAME}-unsigned.ipa" Payload
+          ls -lh "MyDUT-${VERSION_NAME}-unsigned.ipa"
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyDUT-${{ inputs.version_name }}-unsigned-ipa
+          path: ${{ runner.temp }}/MyDUT-${{ inputs.version_name }}-unsigned.ipa
+          retention-days: 30
