@@ -11,7 +11,36 @@
 		7A1100000000000000000002 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7A1100000000000000000013 /* Assets.xcassets */; };
 		7A1100000000000000000003 /* pattern_magnolia.png in Resources */ = {isa = PBXBuildFile; fileRef = 7A1100000000000000000014 /* pattern_magnolia.png */; };
 		7A1100000000000000000004 /* pattern_dut.png in Resources */ = {isa = PBXBuildFile; fileRef = 7A1100000000000000000015 /* pattern_dut.png */; };
+		7A1100000000000000000101 /* CampusRunLiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1100000000000000000111 /* CampusRunLiveActivityManager.swift */; };
+		7A1100000000000000000102 /* CampusRunWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1100000000000000000112 /* CampusRunWidget.swift */; };
+		7A1100000000000000000104 /* CampusRunAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1100000000000000000115 /* CampusRunAttributes.swift */; };
+		7A1100000000000000000105 /* CampusRunAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1100000000000000000115 /* CampusRunAttributes.swift */; };
+		7A1100000000000000000103 /* CampusRunWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 7A1100000000000000000114 /* CampusRunWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		7A1100000000000000000131 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7A1100000000000000000060 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7A1100000000000000000130;
+			remoteInfo = CampusRunWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		7A1100000000000000000133 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				7A1100000000000000000103 /* CampusRunWidget.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		7A1100000000000000000010 /* MyDUT.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MyDUT.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -20,10 +49,22 @@
 		7A1100000000000000000013 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		7A1100000000000000000014 /* pattern_magnolia.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = pattern_magnolia.png; sourceTree = "<group>"; };
 		7A1100000000000000000015 /* pattern_dut.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = pattern_dut.png; sourceTree = "<group>"; };
+		7A1100000000000000000111 /* CampusRunLiveActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampusRunLiveActivityManager.swift; sourceTree = "<group>"; };
+		7A1100000000000000000112 /* CampusRunWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampusRunWidget.swift; sourceTree = "<group>"; };
+		7A1100000000000000000113 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		7A1100000000000000000114 /* CampusRunWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CampusRunWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		7A1100000000000000000115 /* CampusRunAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampusRunAttributes.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		7A1100000000000000000020 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7A1100000000000000000122 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -37,6 +78,8 @@
 			isa = PBXGroup;
 			children = (
 				7A1100000000000000000031 /* iosApp */,
+				7A1100000000000000000125 /* CampusRunShared */,
+				7A1100000000000000000121 /* CampusRunWidget */,
 				7A1100000000000000000032 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -45,6 +88,7 @@
 			isa = PBXGroup;
 			children = (
 				7A1100000000000000000011 /* iOSApp.swift */,
+				7A1100000000000000000111 /* CampusRunLiveActivityManager.swift */,
 				7A1100000000000000000012 /* Info.plist */,
 				7A1100000000000000000013 /* Assets.xcassets */,
 				7A1100000000000000000014 /* pattern_magnolia.png */,
@@ -53,10 +97,28 @@
 			path = iosApp;
 			sourceTree = "<group>";
 		};
+		7A1100000000000000000121 /* CampusRunWidget */ = {
+			isa = PBXGroup;
+			children = (
+				7A1100000000000000000112 /* CampusRunWidget.swift */,
+				7A1100000000000000000113 /* Info.plist */,
+			);
+			path = CampusRunWidget;
+			sourceTree = "<group>";
+		};
+		7A1100000000000000000125 /* CampusRunShared */ = {
+			isa = PBXGroup;
+			children = (
+				7A1100000000000000000115 /* CampusRunAttributes.swift */,
+			);
+			path = CampusRunShared;
+			sourceTree = "<group>";
+		};
 		7A1100000000000000000032 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				7A1100000000000000000010 /* MyDUT.app */,
+				7A1100000000000000000114 /* CampusRunWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -72,15 +134,34 @@
 				7A1100000000000000000051 /* Sources */,
 				7A1100000000000000000020 /* Frameworks */,
 				7A1100000000000000000052 /* Resources */,
+				7A1100000000000000000133 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				7A1100000000000000000132 /* PBXTargetDependency */,
 			);
 			name = iosApp;
 			productName = MyDUT;
 			productReference = 7A1100000000000000000010 /* MyDUT.app */;
 			productType = "com.apple.product-type.application";
+		};
+		7A1100000000000000000130 /* CampusRunWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7A1100000000000000000142 /* Build configuration list for PBXNativeTarget "CampusRunWidget" */;
+			buildPhases = (
+				7A1100000000000000000123 /* Sources */,
+				7A1100000000000000000122 /* Frameworks */,
+				7A1100000000000000000124 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CampusRunWidget;
+			productName = CampusRunWidget;
+			productReference = 7A1100000000000000000114 /* CampusRunWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -93,6 +174,9 @@
 				LastUpgradeCheck = 1500;
 				TargetAttributes = {
 					7A1100000000000000000040 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+					7A1100000000000000000130 = {
 						CreatedOnToolsVersion = 15.0;
 					};
 				};
@@ -112,6 +196,7 @@
 			projectRoot = "";
 			targets = (
 				7A1100000000000000000040 /* iosApp */,
+				7A1100000000000000000130 /* CampusRunWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -134,12 +219,31 @@
 		};
 /* End PBXShellScriptBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		7A1100000000000000000132 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7A1100000000000000000130 /* CampusRunWidget */;
+			targetProxy = 7A1100000000000000000131 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin PBXSourcesBuildPhase section */
 		7A1100000000000000000051 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				7A1100000000000000000001 /* iOSApp.swift in Sources */,
+				7A1100000000000000000101 /* CampusRunLiveActivityManager.swift in Sources */,
+				7A1100000000000000000104 /* CampusRunAttributes.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7A1100000000000000000123 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7A1100000000000000000102 /* CampusRunWidget.swift in Sources */,
+				7A1100000000000000000105 /* CampusRunAttributes.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -153,6 +257,13 @@
 				7A1100000000000000000002 /* Assets.xcassets in Resources */,
 				7A1100000000000000000003 /* pattern_magnolia.png in Resources */,
 				7A1100000000000000000004 /* pattern_dut.png in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7A1100000000000000000124 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -259,6 +370,56 @@
 			};
 			name = Release;
 		};
+		7A1100000000000000000140 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = CampusRunWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.9.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.zhchmmx.idutmaterial.CampusRunWidget;
+				PRODUCT_NAME = CampusRunWidget;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		7A1100000000000000000141 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = CampusRunWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.9.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.zhchmmx.idutmaterial.CampusRunWidget;
+				PRODUCT_NAME = CampusRunWidget;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -276,6 +437,15 @@
 			buildConfigurations = (
 				7A1100000000000000000080 /* Debug */,
 				7A1100000000000000000081 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7A1100000000000000000142 /* Build configuration list for PBXNativeTarget "CampusRunWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7A1100000000000000000140 /* Debug */,
+				7A1100000000000000000141 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

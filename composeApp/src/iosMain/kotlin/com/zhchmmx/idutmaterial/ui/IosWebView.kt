@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.interop.UIKitView
 import com.zhchmmx.idutmaterial.data.SportsPlatform
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.cinterop.useContents
 import platform.CoreGraphics.CGRectMake
 import platform.CoreLocation.CLLocation
@@ -23,30 +24,26 @@ import platform.CoreLocation.kCLAuthorizationStatusNotDetermined
 import platform.CoreLocation.kCLAuthorizationStatusRestricted
 import platform.CoreLocation.kCLLocationAccuracyBest
 import platform.Foundation.NSError
-import platform.Foundation.NSHTTPURLResponse
-import platform.Foundation.NSObject
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLRequest
 import platform.Foundation.NSTimer
 import platform.UIKit.UIApplication
 import platform.WebKit.WKNavigation
 import platform.WebKit.WKNavigationDelegateProtocol
-import platform.WebKit.WKNavigationResponse
-import platform.WebKit.WKNavigationResponsePolicy
-import platform.WebKit.WKNavigationResponsePolicyAllow
-import platform.WebKit.WKNavigationResponsePolicyCancel
 import platform.WebKit.WKScriptMessage
 import platform.WebKit.WKScriptMessageHandlerProtocol
 import platform.WebKit.WKUIDelegateProtocol
 import platform.WebKit.WKUserContentController
 import platform.WebKit.WKUserScript
-import platform.WebKit.WKUserScriptInjectionTimeAtDocumentStart
+import platform.WebKit.WKUserScriptInjectionTime
 import platform.WebKit.WKWebView
 import platform.WebKit.WKWebViewConfiguration
 import platform.WebKit.WKWebsiteDataStore
+import platform.darwin.NSObject
 import platform.darwin.dispatch_after
 import platform.darwin.dispatch_get_main_queue
 import platform.darwin.dispatch_time
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -69,7 +66,7 @@ private const val MOBILE_UA =
 class IosWebController {
     internal var webView: WKWebView? = null
         private set
-    internal var geoHandler: WKGeoHandler? = null
+    private var geoHandler: WKGeoHandler? = null
 
     var desktop by mutableStateOf(false)
         private set
@@ -105,12 +102,12 @@ class IosWebController {
     internal fun makeConfiguration(): WKWebViewConfiguration {
         val config = WKWebViewConfiguration()
         config.websiteDataStore = WKWebsiteDataStore.defaultDataStore()
-        config.preferences.javaScriptEnabled = true
+        config.defaultWebpagePreferences.allowsContentJavaScript = true
         config.allowsInlineMediaPlayback = true
         config.userContentController.addUserScript(
             WKUserScript(
                 source = GEO_SCRIPT,
-                injectionTime = WKUserScriptInjectionTimeAtDocumentStart,
+                injectionTime = WKUserScriptInjectionTime.WKUserScriptInjectionTimeAtDocumentStart,
                 forMainFrameOnly = false
             )
         )
@@ -123,7 +120,7 @@ class IosWebController {
     internal fun attach(view: WKWebView) {
         webView = view
         view.navigationDelegate = WKWebNavigationDelegate(this)
-        view.uiDelegate = WKWebUIDelegate(this)
+        view.UIDelegate = WKWebUIDelegate(this)
         view.allowsBackForwardNavigationGestures = true
         applyUserAgent()
         pendingUrl?.let { url ->
@@ -299,11 +296,11 @@ class IosWebController {
         pageTimer = null
         webView?.stopLoading()
         webView?.navigationDelegate = null
-        webView?.uiDelegate = null
+        webView?.UIDelegate = null
     }
 
     companion object {
-        private const val GEO_SCRIPT = """
+        private val GEO_SCRIPT = """
             (function () {
               if (window.__idutGeoHooked) { return; }
               window.__idutGeoHooked = true;
@@ -379,14 +376,17 @@ private class WKWebNavigationDelegate(
     private val controller: IosWebController
 ) : NSObject(), WKNavigationDelegateProtocol {
 
+    @ObjCSignatureOverride
     override fun webView(webView: WKWebView, didStartProvisionalNavigation: WKNavigation?) {
         controller.pageStarted(webView.URL?.absoluteString)
     }
 
+    @ObjCSignatureOverride
     override fun webView(webView: WKWebView, didFinishNavigation: WKNavigation?) {
         controller.pageFinished(webView.URL?.absoluteString)
     }
 
+    @ObjCSignatureOverride
     override fun webView(
         webView: WKWebView,
         didFailNavigation: WKNavigation?,
@@ -398,6 +398,7 @@ private class WKWebNavigationDelegate(
         }
     }
 
+    @ObjCSignatureOverride
     override fun webView(
         webView: WKWebView,
         didFailProvisionalNavigation: WKNavigation?,
@@ -407,21 +408,6 @@ private class WKWebNavigationDelegate(
         if (withError.code != -999L) {
             controller.pageFailed(message)
         }
-    }
-
-    override fun webView(
-        webView: WKWebView,
-        decidePolicyForNavigationResponse: WKNavigationResponse,
-        decisionHandler: (WKNavigationResponsePolicy) -> Unit
-    ) {
-        val response = decidePolicyForNavigationResponse.response as? NSHTTPURLResponse
-        val code = response?.statusCode?.toInt() ?: 0
-        if (decidePolicyForNavigationResponse.isForMainFrame && (code == 404 || code >= 500)) {
-            controller.pageFailed("网页返回 HTTP $code")
-            decisionHandler(WKNavigationResponsePolicyCancel)
-            return
-        }
-        decisionHandler(WKNavigationResponsePolicyAllow)
     }
 }
 
@@ -459,10 +445,11 @@ private class WKGeoHandler(
  * 系统定位。只在地图页面第一次请求时申请权限，不在启动时打扰用户。
  */
 @Suppress("CONFLICTING_OVERLOADS")
+@OptIn(ExperimentalForeignApi::class)
 private class IosLocationProvider : NSObject(), CLLocationManagerDelegateProtocol {
     private val manager = CLLocationManager()
     private var callback: ((Triple<Double, Double, Float>?, String?) -> Unit)? = null
-    private var resolved = false
+    private var active = false
     private var timer: NSTimer? = null
 
     init {
@@ -471,7 +458,8 @@ private class IosLocationProvider : NSObject(), CLLocationManagerDelegateProtoco
     }
 
     fun request(callback: (Triple<Double, Double, Float>?, String?) -> Unit) {
-        if (resolved) return
+        if (active) return
+        active = true
         this.callback = callback
         val status = manager.authorizationStatus
         when (status) {
@@ -503,8 +491,8 @@ private class IosLocationProvider : NSObject(), CLLocationManagerDelegateProtoco
     }
 
     private fun finish(point: Triple<Double, Double, Float>?, error: String?) {
-        if (resolved) return
-        resolved = true
+        if (!active) return
+        active = false
         timer?.invalidate()
         timer = null
         manager.stopUpdatingLocation()
@@ -513,6 +501,7 @@ private class IosLocationProvider : NSObject(), CLLocationManagerDelegateProtoco
         cb?.invoke(point, error)
     }
 
+    @ObjCSignatureOverride
     override fun locationManagerDidChangeAuthorization(manager: CLLocationManager) {
         when (manager.authorizationStatus) {
             kCLAuthorizationStatusAuthorizedWhenInUse, kCLAuthorizationStatusAuthorizedAlways -> start()
@@ -520,6 +509,7 @@ private class IosLocationProvider : NSObject(), CLLocationManagerDelegateProtoco
         }
     }
 
+    @ObjCSignatureOverride
     override fun locationManager(manager: CLLocationManager, didUpdateLocations: List<*>) {
         val location = didUpdateLocations.lastOrNull() as? CLLocation ?: return
         location.coordinate.useContents {
@@ -530,6 +520,7 @@ private class IosLocationProvider : NSObject(), CLLocationManagerDelegateProtoco
         }
     }
 
+    @ObjCSignatureOverride
     override fun locationManager(manager: CLLocationManager, didFailWithError: NSError) {
         finish(null, didFailWithError.localizedDescription)
     }
@@ -548,12 +539,12 @@ private object GeoCoord {
         if (outOfChina(lat, lng)) return lat to lng
         var dLat = transformLat(lng - 105.0, lat - 35.0)
         var dLng = transformLng(lng - 105.0, lat - 35.0)
-        val radLat = lat / 180.0 * Math.PI
+        val radLat = lat / 180.0 * PI
         var magic = sin(radLat)
         magic = 1 - EE * magic * magic
         val sqrtMagic = sqrt(magic)
-        dLat = (dLat * 180.0) / ((A * (1 - EE)) / (magic * sqrtMagic) * Math.PI)
-        dLng = (dLng * 180.0) / (A / sqrtMagic * cos(radLat) * Math.PI)
+        dLat = (dLat * 180.0) / ((A * (1 - EE)) / (magic * sqrtMagic) * PI)
+        dLng = (dLng * 180.0) / (A / sqrtMagic * cos(radLat) * PI)
         return (lat + dLat) to (lng + dLng)
     }
 
@@ -562,17 +553,17 @@ private object GeoCoord {
 
     private fun transformLat(x: Double, y: Double): Double {
         var ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * sqrt(abs(x))
-        ret += (20.0 * sin(6.0 * x * Math.PI) + 20.0 * sin(2.0 * x * Math.PI)) * 2.0 / 3.0
-        ret += (20.0 * sin(y * Math.PI) + 40.0 * sin(y / 3.0 * Math.PI)) * 2.0 / 3.0
-        ret += (160.0 * sin(y / 12.0 * Math.PI) + 320 * sin(y * Math.PI / 30.0)) * 2.0 / 3.0
+        ret += (20.0 * sin(6.0 * x * PI) + 20.0 * sin(2.0 * x * PI)) * 2.0 / 3.0
+        ret += (20.0 * sin(y * PI) + 40.0 * sin(y / 3.0 * PI)) * 2.0 / 3.0
+        ret += (160.0 * sin(y / 12.0 * PI) + 320 * sin(y * PI / 30.0)) * 2.0 / 3.0
         return ret
     }
 
     private fun transformLng(x: Double, y: Double): Double {
         var ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * sqrt(abs(x))
-        ret += (20.0 * sin(6.0 * x * Math.PI) + 20.0 * sin(2.0 * x * Math.PI)) * 2.0 / 3.0
-        ret += (20.0 * sin(x * Math.PI) + 40.0 * sin(x / 3.0 * Math.PI)) * 2.0 / 3.0
-        ret += (150.0 * sin(x / 12.0 * Math.PI) + 300.0 * sin(x / 30.0 * Math.PI)) * 2.0 / 3.0
+        ret += (20.0 * sin(6.0 * x * PI) + 20.0 * sin(2.0 * x * PI)) * 2.0 / 3.0
+        ret += (20.0 * sin(x * PI) + 40.0 * sin(x / 3.0 * PI)) * 2.0 / 3.0
+        ret += (150.0 * sin(x / 12.0 * PI) + 300.0 * sin(x / 30.0 * PI)) * 2.0 / 3.0
         return ret
     }
 }

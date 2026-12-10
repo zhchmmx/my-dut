@@ -88,6 +88,14 @@ fun IosCampusRunHost(navigator: Navigator, onBack: () -> Unit) {
             state = loadState(context)
             if (state.hasSession) {
                 CampusRunBridge.start(context)
+                val snapshot = state.snapshot
+                com.zhchmmx.idutmaterial.liveactivity.IosLiveActivity.update(
+                    distanceMeters = snapshot?.distanceMeters ?: 0,
+                    goalMeters = snapshot?.goalMeters ?: 3000,
+                    isRunning = snapshot?.isRunning == true,
+                    isCompleted = snapshot?.isCompleted == true,
+                    status = snapshot?.statusLabel ?: "读取中"
+                )
             } else {
                 CampusRunBridge.stop(context)
             }
