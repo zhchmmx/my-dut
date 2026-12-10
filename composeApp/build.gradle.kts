@@ -85,9 +85,9 @@ android {
         applicationId = "com.zhchmmx.idutmaterial"
         minSdk = 26
         targetSdk = 34
-        // 预览版使用 10890–10898，正式 1.9.0 用 10900，保证预览版 -> 正式版可升级。
-        versionCode = 10890
-        versionName = "1.9.0-preview.1"
+        // 1.9.0 正式版；预览版曾用 10890–10898，正式版必须高于它们。
+        versionCode = 10900
+        versionName = "1.9.0"
     }
 
     signingConfigs {
