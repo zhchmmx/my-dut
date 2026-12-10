@@ -9,5 +9,13 @@ actual fun openWebPage(
     thenUrl: String?,
     thenMatch: String?
 ) {
-    com.zhchmmx.idutmaterial.ui.IosNavHub.pushWeb(url, title, desktop, weishao)
+    com.zhchmmx.idutmaterial.data.AuthManager.injectSession(context)
+    com.zhchmmx.idutmaterial.ui.IosNavHub.pushWeb(
+        url = url,
+        title = title,
+        desktop = desktop,
+        weishao = weishao,
+        thenUrl = thenUrl,
+        thenMatch = thenMatch
+    )
 }

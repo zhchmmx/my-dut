@@ -112,7 +112,10 @@ fun AppearanceSettings(context: Context) {
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                AccentColor.entries.forEach { accent ->
+                val accents = AccentColor.entries.filter {
+                    it != AccentColor.WALLPAPER || com.zhchmmx.idutmaterial.compat.supportsWallpaperAccent
+                }
+                accents.forEach { accent ->
                     AccentSwatch(
                         accent = accent,
                         color = if (accent == AccentColor.CUSTOM) {
@@ -251,7 +254,12 @@ fun AppearanceSettings(context: Context) {
                     AppearanceStore.update(context) {
                         Appearance(
                             imagePath = it.imagePath,
-                            mode = it.mode
+                            mode = it.mode,
+                            accent = if (com.zhchmmx.idutmaterial.compat.supportsWallpaperAccent) {
+                                AccentColor.WALLPAPER
+                            } else {
+                                AccentColor.DUT_BLUE
+                            }
                         )
                     }
                 }

@@ -72,27 +72,32 @@ internal fun BackgroundLayer(
 @Composable
 private fun PatternLayer(appearance: Appearance, alpha: Float, modifier: Modifier) {
     val tint = MaterialTheme.colorScheme.onSurfaceVariant
-    val magnolia = remember { com.zhchmmx.idutmaterial.compat.patternImage("pattern_magnolia") } ?: return
-    val emblem = remember { com.zhchmmx.idutmaterial.compat.patternImage("pattern_dut") } ?: return
+    val magnolia = remember { com.zhchmmx.idutmaterial.compat.patternImage("pattern_magnolia") }
+    val emblem = remember { com.zhchmmx.idutmaterial.compat.patternImage("pattern_dut") }
+    if (magnolia == null && emblem == null) return
     Canvas(modifier = modifier) {
         when (appearance.pattern) {
-            PatternStyle.MAGNOLIA -> drawCornerArt(
-                image = magnolia,
-                tint = tint,
-                alpha = alpha * 0.85f,
-                widthFraction = 0.72f,
-                rightOverflow = 0.03f,
-                topOverflow = 0.14f
-            )
+            PatternStyle.MAGNOLIA -> magnolia?.let {
+                drawCornerArt(
+                    image = it,
+                    tint = tint,
+                    alpha = alpha * 0.85f,
+                    widthFraction = 0.72f,
+                    rightOverflow = 0.03f,
+                    topOverflow = 0.14f
+                )
+            }
 
-            PatternStyle.DUT -> drawCornerArt(
-                image = emblem,
-                tint = tint,
-                alpha = alpha * 0.85f,
-                widthFraction = 0.40f,
-                rightOverflow = 0.08f,
-                topOverflow = 0.16f
-            )
+            PatternStyle.DUT -> emblem?.let {
+                drawCornerArt(
+                    image = it,
+                    tint = tint,
+                    alpha = alpha * 0.85f,
+                    widthFraction = 0.40f,
+                    rightOverflow = 0.08f,
+                    topOverflow = 0.16f
+                )
+            }
         }
     }
 }

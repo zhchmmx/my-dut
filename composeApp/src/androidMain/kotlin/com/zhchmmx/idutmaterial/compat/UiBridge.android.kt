@@ -68,6 +68,9 @@ actual fun dynamicScheme(context: PlatformContext, dark: Boolean): ColorScheme? 
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else null
 
+actual val supportsWallpaperAccent: Boolean
+    get() = android.os.Build.VERSION.SDK_INT >= 31
+
 actual fun applySystemBars(context: PlatformContext, dark: Boolean, colorArgb: Int) {
     val activity = context as? ComponentActivity ?: return
     val window = activity.window

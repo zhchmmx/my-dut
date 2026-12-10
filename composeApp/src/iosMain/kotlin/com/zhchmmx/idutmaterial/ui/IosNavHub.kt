@@ -1,28 +1,47 @@
 package com.zhchmmx.idutmaterial.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.zhchmmx.idut.ui.PlatformWebView
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.zhchmmx.idutmaterial.compat.LocalContext
-import com.zhchmmx.idutmaterial.compat.PlatformContext
+import com.zhchmmx.idutmaterial.compat.refreshIosNotificationStatus
+import com.zhchmmx.idutmaterial.compat.requestNotificationPermission
+import com.zhchmmx.idutmaterial.data.AuthManager
 import com.zhchmmx.idutmaterial.data.ModuleCatalog
 import com.zhchmmx.idutmaterial.data.SportsPlatform
 import com.zhchmmx.idutmaterial.notification.ReminderScheduler
-import com.zhchmmx.idutmaterial.compat.refreshIosNotificationStatus
-import com.zhchmmx.idutmaterial.compat.requestNotificationPermission
 
 /** iOS 共享路由栈：Android 用 Activity intent，iOS 在这里压栈/弹栈。 */
 sealed interface IosRoute {
@@ -35,6 +54,14 @@ sealed interface IosRoute {
         val thenUrl: String?,
         val thenMatch: String?
     ) : IosRoute
+
+    /** 体育平台的直连/WebVPN 页面；登录模式成功后会自行出栈。 */
+    data class SportsWeb(
+        val path: String,
+        val title: String,
+        val loginMode: Boolean
+    ) : IosRoute
+
     data object Login : IosRoute
     data object AllServices : IosRoute
     data object Settings : IosRoute
@@ -44,6 +71,7 @@ object IosNavHub {
     val stack = mutableStateListOf<IosRoute>()
 
     fun push(route: IosRoute) { stack.add(route) }
+
     fun push(routeId: String) {
         when (routeId) {
             "settings" -> push(IosRoute.Settings)
@@ -52,23 +80,28 @@ object IosNavHub {
             else -> push(IosRoute.Native(routeId))
         }
     }
-    fun pushWeb(url: String, title: String, desktop: Boolean = false, weishao: Boolean = false) {
-        push(IosRoute.Web(url, title, desktop, weishao, null, null))
+
+    fun pushWeb(
+        url: String,
+        title: String,
+        desktop: Boolean = false,
+        weishao: Boolean = false,
+        thenUrl: String? = null,
+        thenMatch: String? = null
+    ) {
+        push(IosRoute.Web(url, title, desktop, weishao, thenUrl, thenMatch))
     }
+
     fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
 }
 
 actual class Navigator {
     actual fun openNative(id: String) {
         when (id) {
-            "campus_run" -> IosNavHub.pushWeb(
-                SportsPlatform.webVpnUrl(SportsPlatform.PATH_RUN),
-                "校园跑网页版"
-            )
+            "campus_run" -> IosNavHub.push(IosRoute.Native("campus_run"))
             "smart_xuegong" -> IosNavHub.push(IosRoute.Native("smart_xuegong"))
-            "physique" -> IosNavHub.pushWeb(
-                SportsPlatform.webVpnUrl(SportsPlatform.PATH_PHYSIQUE),
-                "体质测评"
+            "physique" -> IosNavHub.push(
+                IosRoute.SportsWeb(SportsPlatform.PATH_PHYSIQUE, "体质测评", loginMode = false)
             )
             else -> IosNavHub.push(IosRoute.Native(id))
         }
@@ -125,7 +158,8 @@ private fun IosRootContent() {
             "network" -> NetworkHost(navigator, back)
             "virtual_card" -> VirtualCardHost(navigator, back)
             "smart_xuegong" -> SmartXuegongHost(navigator, back)
-            "settings" -> com.zhchmmx.idutmaterial.ui.SettingsScreen(back)
+            "campus_run" -> IosCampusRunHost(navigator, back)
+            "settings" -> SettingsScreen(back)
             else -> AppRoot(navigator)
         }
         is IosRoute.Login -> LoginScreen(
@@ -142,27 +176,129 @@ private fun IosRootContent() {
         is IosRoute.AllServices -> AllServicesHost(navigator, back)
         is IosRoute.Settings -> SettingsScreen(back)
         is IosRoute.Web -> IosWebScreen(route, back)
+        is IosRoute.SportsWeb -> IosSportsWebScreen(route, back)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun IosWebScreen(route: IosRoute.Web, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val controller = remember(route.url) {
+        IosWebController().apply {
+            configure(route.desktop, route.weishao, route.thenUrl, route.thenMatch)
+        }
+    }
+    var menuOpen by remember { mutableStateOf(false) }
+    var ready by remember { mutableStateOf(false) }
+
+    LaunchedEffect(route.url) {
+        // Android 的 WebActivity 在加载首屏前会注入 Cookie；iOS 必须同样先做，
+        // 否则玉兰卡/教务这类依赖 CAS 会话的页面会直接跳到 404 或登录页。
+        AuthManager.injectSession(context)
+        ready = true
+        controller.load(route.url)
+    }
+    DisposableEffect(controller) {
+        onDispose { controller.release() }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(route.title) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = {
+                        // 和 Android 的系统返回一致：先退网页历史，再退页面。
+                        if (!controller.goBack()) onBack()
+                    }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Outlined.MoreVert, contentDescription = "更多")
+                    }
+                    DropdownMenu(
+                        expanded = menuOpen,
+                        onDismissRequest = { menuOpen = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("刷新") },
+                            leadingIcon = { Icon(Icons.Outlined.Refresh, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                controller.reload()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (controller.desktop) "手机版" else "桌面版") },
+                            leadingIcon = { Icon(Icons.Outlined.Language, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                controller.setDesktop(!controller.desktop)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("在浏览器打开") },
+                            leadingIcon = { Icon(Icons.Outlined.OpenInNew, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                controller.openInBrowser()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("用 WebVPN 打开") },
+                            leadingIcon = { Icon(Icons.Outlined.Language, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                controller.openWithWebVpn()
+                            }
+                        )
                     }
                 }
             )
         }
     ) { padding ->
-        PlatformWebView(
-            url = route.url,
-            modifier = Modifier.fillMaxSize().padding(padding)
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            if (controller.loading) {
+                LinearProgressIndicator(
+                    progress = { controller.progress.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (ready) {
+                    IosWebView(
+                        url = route.url,
+                        controller = controller,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    CircularProgressIndicator(Modifier.align(Alignment.Center))
+                }
+
+                controller.errorText?.let { error ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "网页暂时打不开\n$error",
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
+                        )
+                        TextButton(onClick = { controller.reload() }) { Text("重试") }
+                        TextButton(onClick = { controller.openInBrowser() }) { Text("用浏览器打开") }
+                    }
+                }
+            }
+        }
     }
 }

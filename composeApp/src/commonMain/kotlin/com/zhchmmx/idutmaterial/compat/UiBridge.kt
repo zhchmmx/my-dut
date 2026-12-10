@@ -22,6 +22,9 @@ expect fun decodeBytes(bytes: ByteArray): ImageBitmap?
 /** Android 12+ 壁纸动态取色；不支持的平台返回 null。 */
 expect fun dynamicScheme(context: PlatformContext, dark: Boolean): ColorScheme?
 
+/** 是否支持“跟随壁纸”强调色（Android 12+；iOS 没有等价的系统取色）。 */
+expect val supportsWallpaperAccent: Boolean
+
 /** 状态栏/导航栏颜色与图标明暗。 */
 expect fun applySystemBars(context: PlatformContext, dark: Boolean, colorArgb: Int)
 

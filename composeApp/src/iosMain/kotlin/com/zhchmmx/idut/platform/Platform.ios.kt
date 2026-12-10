@@ -41,6 +41,9 @@ import platform.Security.kSecAttrKeyType
 import platform.Security.kSecAttrKeyTypeRSA
 import platform.Security.kSecKeyAlgorithmRSAEncryptionPKCS1
 import platform.UIKit.UIDevice
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_main_queue
+import platform.posix.pthread_main_np
 import platform.WebKit.WKWebView
 import platform.WebKit.WKWebViewConfiguration
 import platform.WebKit.WKWebsiteDataStore
@@ -73,6 +76,20 @@ actual object CookieBridge {
 
     private fun store() = WKWebsiteDataStore.defaultDataStore().httpCookieStore
 
+    /**
+     * WKWebsiteDataStore 首次初始化必须在主线程。HTTP 层的 onSetCookies 回调
+     * 来自 Ktor 的后台线程，直接碰 WebKit 会触发 WebKit 的 RELEASE_ASSERT，
+     * 表现为启动后立刻 EXC_BREAKPOINT / SIGKILL（日志里是
+     * WebKit::InitializeWebKit2 -> +[WKWebsiteDataStore defaultDataStore]）。
+     */
+    private fun runOnMain(block: () -> Unit) {
+        if (pthread_main_np() != 0) {
+            block()
+        } else {
+            dispatch_async(dispatch_get_main_queue()) { block() }
+        }
+    }
+
     actual fun setAcceptCookie() {
         // WKWebView 默认接受 Cookie。
     }
@@ -83,12 +100,14 @@ actual object CookieBridge {
         val cookies = NSHTTPCookie.cookiesWithResponseHeaderFields(
             mapOf<Any?, Any?>("Set-Cookie" to value),
             nsUrl
-        )
-        val target = store()
-        for (item in cookies) {
-            val cookie = item as? NSHTTPCookie ?: continue
-            pending += 1
-            target.setCookie(cookie) { pending -= 1 }
+        ).mapNotNull { it as? NSHTTPCookie }
+        if (cookies.isEmpty()) return
+        runOnMain {
+            val target = store()
+            for (cookie in cookies) {
+                pending += 1
+                target.setCookie(cookie) { pending -= 1 }
+            }
         }
     }
 
@@ -152,45 +171,49 @@ actual object CookieBridge {
     }
 
     actual suspend fun clearAll() {
-        mirror.clear()
-        val cookies = suspendCancellableCoroutine { cont ->
-            store().getAllCookies { list ->
-                cont.resume(list.orEmpty())
+        withContext(Dispatchers.Main) {
+            mirror.clear()
+            val cookies = suspendCancellableCoroutine { cont ->
+                store().getAllCookies { list ->
+                    cont.resume(list.orEmpty())
+                }
             }
+            for (item in cookies) {
+                val cookie = item as? NSHTTPCookie ?: continue
+                pending += 1
+                store().deleteCookie(cookie) { pending -= 1 }
+            }
+            while (pending > 0) delay(20)
         }
-        for (item in cookies) {
-            val cookie = item as? NSHTTPCookie ?: continue
-            pending += 1
-            store().deleteCookie(cookie) { pending -= 1 }
-        }
-        flush()
     }
 
     actual suspend fun syncFromPlatform() {
-        val cookies = suspendCancellableCoroutine { cont ->
-            store().getAllCookies { list ->
-                cont.resume(list.orEmpty())
+        withContext(Dispatchers.Main) {
+            val cookies = suspendCancellableCoroutine { cont ->
+                store().getAllCookies { list ->
+                    cont.resume(list.orEmpty())
+                }
             }
-        }
-        val now = nowMillis()
-        val rebuilt = mutableListOf<Mirrored>()
-        for (item in cookies) {
-            val cookie = item as? NSHTTPCookie ?: continue
-            val expiresAt = cookie.expiresDate?.let { (it.timeIntervalSince1970 * 1000).toLong() }
-                ?: (now + 1_209_600_000L)
-            rebuilt.add(
-                Mirrored(
-                    name = cookie.name,
-                    value = cookie.value,
-                    domain = cookie.domain,
-                    hostOnly = !cookie.domain.startsWith("."),
-                    path = cookie.path,
-                    expiresAt = expiresAt
+            val now = nowMillis()
+            val rebuilt = mutableListOf<Mirrored>()
+            for (item in cookies) {
+                val cookie = item as? NSHTTPCookie ?: continue
+                val expiresAt = cookie.expiresDate?.let { (it.timeIntervalSince1970 * 1000).toLong() }
+                    ?: (now + 1_209_600_000L)
+                rebuilt.add(
+                    Mirrored(
+                        name = cookie.name,
+                        value = cookie.value,
+                        domain = cookie.domain,
+                        hostOnly = !cookie.domain.startsWith("."),
+                        path = cookie.path,
+                        expiresAt = expiresAt
+                    )
                 )
-            )
+            }
+            mirror.clear()
+            mirror.addAll(rebuilt)
         }
-        mirror.clear()
-        mirror.addAll(rebuilt)
     }
 }
 

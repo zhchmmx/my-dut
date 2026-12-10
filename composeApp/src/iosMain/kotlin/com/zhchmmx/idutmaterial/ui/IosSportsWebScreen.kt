@@ -1,0 +1,275 @@
+package com.zhchmmx.idutmaterial.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.zhchmmx.idut.json.JSONObject
+import com.zhchmmx.idut.platform.CookieBridge
+import com.zhchmmx.idutmaterial.compat.LocalContext
+import com.zhchmmx.idutmaterial.data.AuthManager
+import com.zhchmmx.idutmaterial.data.SportsPlatform
+import com.zhchmmx.idutmaterial.data.SportsProbeState
+import com.zhchmmx.idutmaterial.data.SportsRepository
+import com.zhchmmx.idutmaterial.data.SportsSessionScript
+import com.zhchmmx.idutmaterial.data.SportsSessionStore
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * 体育平台专用 WebView（iOS）。
+ *
+ * Android 的 SportsWebActivity 会先试校内直连，失败切 WebVPN，并从平台页面
+ * 抓 token 供原生校园跑使用。iOS 侧直接走 WebVPN 的 https 入口，省掉内网
+ * 直连在移动网络下必然超时的那一步；登录成功后的 token 抓取与 Android 一致。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val controller = remember(route) {
+        IosWebController().apply {
+            configure(desktop = false, weishao = true, thenUrl = null, thenMatch = null)
+        }
+    }
+    var menuOpen by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("正在打开体育平台…") }
+    var ready by remember { mutableStateOf(false) }
+    var targetRequested by remember { mutableStateOf(false) }
+    var sessionAccepted by remember { mutableStateOf(false) }
+    var captureAttempts by remember { mutableStateOf(0) }
+    var usedDirectFallback by remember { mutableStateOf(false) }
+
+    val target = remember(route.path) {
+        SportsPlatform.wrap(SportsPlatform.directUrl(route.path))
+    }
+    val direct = remember(route.path) { SportsPlatform.directUrl(route.path) }
+
+    fun loadTarget(delayMs: Long = 0L) {
+        if (targetRequested) return
+        targetRequested = true
+        scope.launch {
+            if (delayMs > 0) delay(delayMs)
+            status = "正在打开体育平台…"
+            controller.load(target)
+        }
+    }
+
+    LaunchedEffect(route) {
+        AuthManager.injectSession(context)
+        ready = true
+        controller.load(target)
+        targetRequested = true
+    }
+    DisposableEffect(controller) {
+        onDispose { controller.release() }
+    }
+
+    controller.onPageFinished = { url ->
+        when {
+            isSportsLoginPage(url) -> {
+                status = "请完成统一身份认证登录"
+                // 登录完成后平台通常会自动跳回目标页；如果没有，1.5 秒后补一次。
+                if (!sessionAccepted) {
+                    targetRequested = false
+                    loadTarget(1_500L)
+                }
+            }
+            isSportsPlatformPage(url) -> {
+                status = "正在读取平台登录态…"
+                captureSession(controller, context, scope, captureAttempts, sessionAccepted, route, onBack) {
+                    sessionAccepted = true
+                    status = "已连接体育平台"
+                }
+                captureAttempts += 1
+            }
+            url.startsWith(SportsPlatform.WEBVPN_ORIGIN) && !isSportsLoginPage(url) -> {
+                status = "正在进入体育平台…"
+                if (!sessionAccepted) {
+                    targetRequested = false
+                    loadTarget(1_200L)
+                }
+            }
+        }
+    }
+    controller.onPageError = { message ->
+        if (!usedDirectFallback) {
+            usedDirectFallback = true
+            status = "校园网关连不上，尝试校内直连…"
+            controller.load(direct)
+        } else {
+            status = "网页打不开：$message"
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(route.title) },
+                navigationIcon = {
+                    IconButton(onClick = {
+                        if (!controller.goBack()) onBack()
+                    }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Outlined.MoreVert, contentDescription = "更多")
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("刷新") },
+                            leadingIcon = { Icon(Icons.Outlined.Refresh, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                controller.reload()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("进入平台") },
+                            leadingIcon = { Icon(Icons.Outlined.OpenInNew, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                targetRequested = false
+                                loadTarget()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("用浏览器打开") },
+                            leadingIcon = { Icon(Icons.Outlined.OpenInNew, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                controller.openInBrowser()
+                            }
+                        )
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            if (controller.loading) {
+                LinearProgressIndicator(
+                    progress = { controller.progress.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Text(
+                text = status,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (ready) {
+                    IosWebView(
+                        url = target,
+                        controller = controller,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    CircularProgressIndicator(Modifier.align(Alignment.Center))
+                }
+            }
+        }
+    }
+}
+
+private fun isSportsLoginPage(url: String): Boolean =
+    url.contains("/cas/login") ||
+        url.contains("sso.dlut.edu.cn") ||
+        url.contains("webvpn.dlut.edu.cn/login")
+
+private fun isSportsPlatformPage(url: String): Boolean {
+    val path = url.substringBefore('?').substringBefore('#')
+    return path.contains("/mobilenew/") ||
+        path.endsWith("/mobilenew") ||
+        path.contains("/mobile/") ||
+        path.endsWith("/mobile")
+}
+
+private fun captureSession(
+    controller: IosWebController,
+    context: com.zhchmmx.idutmaterial.compat.PlatformContext,
+    scope: kotlinx.coroutines.CoroutineScope,
+    attempt: Int,
+    alreadyAccepted: Boolean,
+    route: IosRoute.SportsWeb,
+    onBack: () -> Unit,
+    onAccepted: () -> Unit
+) {
+    if (alreadyAccepted) return
+    if (attempt > 60) return
+    controller.evaluate(SportsSessionScript.SCRIPT) { raw ->
+        val captured = runCatching {
+            val json = JSONObject(raw ?: "{}")
+            Pair(json.optString("token"), json.optString("userId")) to json.optString("apiBase")
+        }.getOrNull()
+        val token = captured?.first?.first.orEmpty()
+        val userId = captured?.first?.second.orEmpty()
+        val apiBase = captured?.second.orEmpty()
+        if (token.isBlank() || apiBase.isBlank()) {
+            scope.launch {
+                delay(1_000L)
+                captureSession(
+                    controller, context, scope, attempt + 1, alreadyAccepted,
+                    route, onBack, onAccepted
+                )
+            }
+            return@evaluate
+        }
+        scope.launch {
+            // WKWebView 的 Cookie 在 WebKit 自己的存储里，先同步到 HTTP 层，
+            // 否则探活请求会拿着空 Cookie 去访问平台。
+            CookieBridge.syncFromPlatform()
+            val probe = SportsRepository.probe(context, token, userId, apiBase)
+            if (probe.state == SportsProbeState.OK) {
+                SportsSessionStore.save(context, token, probe.userId, probe.apiBase)
+                onAccepted()
+                if (route.loginMode) onBack()
+            } else {
+                delay(1_500L)
+                captureSession(
+                    controller, context, scope, attempt + 1, alreadyAccepted,
+                    route, onBack, onAccepted
+                )
+            }
+        }
+    }
+}

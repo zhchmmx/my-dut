@@ -107,9 +107,20 @@ object AppearanceStore {
         fun <T : Enum<T>> enumOf(raw: String?, values: Array<T>, fallback: T): T =
             values.firstOrNull { it.name == raw } ?: fallback
         val image = prefs.getString(KEY_IMAGE, null)?.takeIf { CacheFiles.exists(it) }
+        val rawAccent = enumOf(
+            prefs.getString(KEY_ACCENT, null),
+            AccentColor.entries.toTypedArray(),
+            AccentColor.WALLPAPER
+        )
         return Appearance(
             mode = enumOf(prefs.getString(KEY_MODE, null), ThemeMode.entries.toTypedArray(), ThemeMode.SYSTEM),
-            accent = enumOf(prefs.getString(KEY_ACCENT, null), AccentColor.entries.toTypedArray(), AccentColor.WALLPAPER),
+            accent = if (!com.zhchmmx.idutmaterial.compat.supportsWallpaperAccent &&
+                rawAccent == AccentColor.WALLPAPER
+            ) {
+                AccentColor.DUT_BLUE
+            } else {
+                rawAccent
+            },
             style = enumOf(prefs.getString(KEY_STYLE, null), BackgroundStyle.entries.toTypedArray(), BackgroundStyle.NONE),
             pattern = enumOf(prefs.getString(KEY_PATTERN, null), PatternStyle.entries.toTypedArray(), PatternStyle.MAGNOLIA),
             customAccent = prefs.getLong(KEY_CUSTOM_ACCENT, 0xFF0056A6),

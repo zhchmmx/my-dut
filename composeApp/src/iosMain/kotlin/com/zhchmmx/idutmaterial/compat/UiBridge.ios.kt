@@ -165,6 +165,8 @@ private fun ByteArray.toNSDataCompat(): NSData = memScoped {
 
 actual fun dynamicScheme(context: PlatformContext, dark: Boolean): ColorScheme? = null
 
+actual val supportsWallpaperAccent: Boolean = false
+
 actual fun applySystemBars(context: PlatformContext, dark: Boolean, colorArgb: Int) {
     // iOS 系统栏由 SwiftUI 壳与 Info.plist 管理。
 }
@@ -278,19 +280,41 @@ actual fun prepareBackgroundImage(bytes: ByteArray, maxEdge: Int): ByteArray? = 
 }.getOrNull()
 
 actual fun patternImage(name: String): ImageBitmap? = runCatching {
-    val path = platform.Foundation.NSBundle.mainBundle.pathForResource(name, ofType = "png")
-        ?: return@runCatching null
-    val data = NSData.create(contentsOfFile = path) ?: return@runCatching null
-    Image.makeFromEncoded(data.toByteArrayCompat()).toComposeImageBitmap()
+    // 优先走 UIImage：资源可能被 Xcode 合进 Assets.car，单纯用
+    // NSBundle.pathForResource 在部分构建方式下拿不到路径。
+    UIImage.imageNamed(name)?.let { image ->
+        platform.UIKit.UIImagePNGRepresentation(image)?.toByteArrayCompat()
+            ?.let { bytes ->
+                return@runCatching Image.makeFromEncoded(bytes).toComposeImageBitmap()
+            }
+    }
+    val candidates = listOfNotNull(
+        platform.Foundation.NSBundle.mainBundle.pathForResource(name, ofType = "png"),
+        platform.Foundation.NSBundle.mainBundle.pathForResource(name, ofType = "png", inDirectory = "iosApp"),
+        platform.Foundation.NSBundle.mainBundle.URLForResource(name, withExtension = "png")?.path
+    ).distinct()
+    for (path in candidates) {
+        val data = NSData.create(contentsOfFile = path) ?: continue
+        val decoded = runCatching {
+            Image.makeFromEncoded(data.toByteArrayCompat()).toComposeImageBitmap()
+        }.getOrNull()
+        if (decoded != null) return@runCatching decoded
+    }
+    null
 }.getOrNull()
 
 actual fun clearWebCache(context: PlatformContext) {
-    val store = platform.WebKit.WKWebsiteDataStore.defaultDataStore()
-    val types = setOf(
-        platform.WebKit.WKWebsiteDataTypeDiskCache,
-        platform.WebKit.WKWebsiteDataTypeMemoryCache
-    )
-    store.removeDataOfTypes(types, NSDate.distantPast) {}
+    runCatching {
+        // 与 Cookie 桥一致：任何对 WKWebsiteDataStore 的访问都必须回主线程。
+        dispatch_async(dispatch_get_main_queue()) {
+            val store = platform.WebKit.WKWebsiteDataStore.defaultDataStore()
+            val types = setOf(
+                platform.WebKit.WKWebsiteDataTypeDiskCache,
+                platform.WebKit.WKWebsiteDataTypeMemoryCache
+            )
+            store.removeDataOfTypes(types, NSDate.distantPast) {}
+        }
+    }
 }
 
 actual fun openSettingsScreen(context: PlatformContext) {
