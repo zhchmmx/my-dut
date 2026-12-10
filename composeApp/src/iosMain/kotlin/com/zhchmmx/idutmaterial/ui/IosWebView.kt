@@ -429,7 +429,7 @@ private class WKGeoHandler(
         if (didReceiveScriptMessage.name != "idutGeo") return
         val raw = didReceiveScriptMessage.body as? String ?: return
         val id = raw.filter { it.isLetterOrDigit() }.take(32)
-        IosLocationProvider.shared.request { point, error ->
+        iosLocationProvider.request { point, error ->
             val js = if (point == null) {
                 "window.__idutGeoResolve && window.__idutGeoResolve('$id',null,null,0,'${error ?: "unavailable"}')"
             } else {
@@ -525,10 +525,9 @@ private class IosLocationProvider : NSObject(), CLLocationManagerDelegateProtoco
         finish(null, didFailWithError.localizedDescription)
     }
 
-    companion object {
-        val shared = IosLocationProvider()
-    }
 }
+
+private val iosLocationProvider = IosLocationProvider()
 
 /** WGS84 → GCJ-02，和 Android 的地图定位使用同一套转换。 */
 private object GeoCoord {
