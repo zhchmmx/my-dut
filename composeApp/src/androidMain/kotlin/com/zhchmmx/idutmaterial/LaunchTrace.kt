@@ -1,6 +1,7 @@
 package com.zhchmmx.idutmaterial
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import java.io.File
 
 /**
@@ -8,6 +9,9 @@ import java.io.File
  *
  * 若真机卡在启动页（首帧没画出来），下次启动会把上轮的追踪直接显示在屏幕上，
  * 不需要 adb logcat 也能看出卡在哪一步。
+ *
+ * release 包直接跳过：进程可能因通知、后台任务等原因启动但不会画首帧，
+ * 这种正常情况不应在下次打开时弹诊断页。
  */
 object LaunchTrace {
 
@@ -22,6 +26,14 @@ object LaunchTrace {
         private set
 
     fun install(context: Context) {
+        val debuggable = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (!debuggable) {
+            traceFile = null
+            lastRunTrace = ""
+            lastRunStuck = false
+            return
+        }
+
         val f = File(context.filesDir, FILE_NAME)
         traceFile = f
         val previous = runCatching { f.readText() }.getOrDefault("")
