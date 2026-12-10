@@ -8,12 +8,18 @@
 
 /* Begin PBXBuildFile section */
 		7A1100000000000000000001 /* iOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1100000000000000000011 /* iOSApp.swift */; };
+		7A1100000000000000000002 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7A1100000000000000000013 /* Assets.xcassets */; };
+		7A1100000000000000000003 /* pattern_magnolia.png in Resources */ = {isa = PBXBuildFile; fileRef = 7A1100000000000000000014 /* pattern_magnolia.png */; };
+		7A1100000000000000000004 /* pattern_dut.png in Resources */ = {isa = PBXBuildFile; fileRef = 7A1100000000000000000015 /* pattern_dut.png */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		7A1100000000000000000010 /* MyDUT.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MyDUT.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7A1100000000000000000011 /* iOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iOSApp.swift; sourceTree = "<group>"; };
 		7A1100000000000000000012 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		7A1100000000000000000013 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		7A1100000000000000000014 /* pattern_magnolia.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = pattern_magnolia.png; sourceTree = "<group>"; };
+		7A1100000000000000000015 /* pattern_dut.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = pattern_dut.png; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -40,6 +46,9 @@
 			children = (
 				7A1100000000000000000011 /* iOSApp.swift */,
 				7A1100000000000000000012 /* Info.plist */,
+				7A1100000000000000000013 /* Assets.xcassets */,
+				7A1100000000000000000014 /* pattern_magnolia.png */,
+				7A1100000000000000000015 /* pattern_dut.png */,
 			);
 			path = iosApp;
 			sourceTree = "<group>";
@@ -62,6 +71,7 @@
 				7A1100000000000000000050 /* Compile Kotlin Framework */,
 				7A1100000000000000000051 /* Sources */,
 				7A1100000000000000000020 /* Frameworks */,
+				7A1100000000000000000052 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -135,6 +145,19 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXResourcesBuildPhase section */
+		7A1100000000000000000052 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7A1100000000000000000002 /* Assets.xcassets in Resources */,
+				7A1100000000000000000003 /* pattern_magnolia.png in Resources */,
+				7A1100000000000000000004 /* pattern_dut.png in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin XCBuildConfiguration section */
 		7A1100000000000000000080 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -177,6 +200,7 @@
 		7A1100000000000000000082 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -207,6 +231,7 @@
 		7A1100000000000000000083 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;

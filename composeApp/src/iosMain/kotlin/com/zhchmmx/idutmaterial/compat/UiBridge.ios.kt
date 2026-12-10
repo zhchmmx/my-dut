@@ -277,7 +277,12 @@ actual fun prepareBackgroundImage(bytes: ByteArray, maxEdge: Int): ByteArray? = 
     (scaled ?: image).let { platform.UIKit.UIImageJPEGRepresentation(it, 0.88) }?.toByteArrayCompat()
 }.getOrNull()
 
-actual fun patternImage(name: String): ImageBitmap? = null
+actual fun patternImage(name: String): ImageBitmap? = runCatching {
+    val path = platform.Foundation.NSBundle.mainBundle.pathForResource(name, ofType = "png")
+        ?: return@runCatching null
+    val data = NSData.dataWithContentsOfFile(path) ?: return@runCatching null
+    Image.makeFromEncoded(data.toByteArrayCompat()).toComposeImageBitmap()
+}.getOrNull()
 
 actual fun clearWebCache(context: PlatformContext) {
     val store = platform.WebKit.WKWebsiteDataStore.defaultDataStore()

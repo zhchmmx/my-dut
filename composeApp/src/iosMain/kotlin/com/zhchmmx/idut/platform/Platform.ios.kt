@@ -5,7 +5,9 @@ import com.zhchmmx.idutmaterial.compat.WebHost
 import com.zhchmmx.idut.util.urlHost
 import kotlinx.cinterop.CPointerVarOf
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.IntVar
 import kotlinx.cinterop.alloc
+import kotlinx.cinterop.value
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.reinterpret
@@ -15,7 +17,14 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import platform.Foundation.CFBridgingRelease
 import platform.Foundation.CFBridgingRetain
+import platform.CoreFoundation.CFDictionaryAddValue
+import platform.CoreFoundation.CFDictionaryCreateMutable
+import platform.CoreFoundation.CFErrorCopyDescription
 import platform.CoreFoundation.CFErrorRefVar
+import platform.CoreFoundation.CFNumberCreate
+import platform.CoreFoundation.CFRelease
+import platform.CoreFoundation.kCFAllocatorDefault
+import platform.CoreFoundation.kCFNumberIntType
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSData
 import platform.Foundation.NSDate
@@ -199,30 +208,73 @@ actual object RsaCipher {
     actual fun encryptPkcs1(data: ByteArray): ByteArray {
         val keyBytes = Base64.decode(RSA_PUBLIC_KEY_PKCS1)
         val keyData = keyBytes.toNSData()
-        val attributes = mapOf<Any?, Any?>(
-            kSecAttrKeyType to kSecAttrKeyTypeRSA,
-            kSecAttrKeyClass to kSecAttrKeyClassPublic,
-            kSecAttrKeySizeInBits to 1024
-        )
-        val key = memScoped {
-            val error = alloc<CFErrorRefVar>()
-            SecKeyCreateWithData(
-                CFBridgingRetain(keyData)!!.reinterpret(),
-                CFBridgingRetain(attributes)!!.reinterpret(),
-                error.ptr
-            )
-        } ?: error("SecKeyCreateWithData failed")
+        val keyDataRef = CFBridgingRetain(keyData)
+            ?: error("SecKeyCreateWithData failed: 无法桥接公钥数据")
+
+        // 这里不能用 Kotlin Map 直接 CFBridgingRetain：它不是 NSDictionary，
+        // SecKeyCreateWithData 拿到非字典对象就会直接返回 nil。
+        val attributes = CFDictionaryCreateMutable(
+            kCFAllocatorDefault,
+            0,
+            null,
+            null
+        ) ?: error("SecKeyCreateWithData failed: 无法创建 attributes")
+        val keySize = memScoped {
+            val size = alloc<IntVar>()
+            size.value = 1024
+            CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, size.ptr)
+        }
+        CFDictionaryAddValue(attributes, kSecAttrKeyType, kSecAttrKeyTypeRSA)
+        CFDictionaryAddValue(attributes, kSecAttrKeyClass, kSecAttrKeyClassPublic)
+        keySize?.let { CFDictionaryAddValue(attributes, kSecAttrKeySizeInBits, it) }
+
+        val key = try {
+            memScoped {
+                val error = alloc<CFErrorRefVar>()
+                val created = SecKeyCreateWithData(
+                    keyDataRef.reinterpret(),
+                    attributes,
+                    error.ptr
+                )
+                if (created == null) {
+                    val reason = error.value
+                        ?.let { CFErrorCopyDescription(it) }
+                        ?.let { CFBridgingRelease(it) as? String }
+                        ?: "未知错误"
+                    error("SecKeyCreateWithData failed: $reason")
+                }
+                created
+            }
+        } finally {
+            CFRelease(keyDataRef)
+            CFRelease(attributes)
+            keySize?.let { CFRelease(it) }
+        }
 
         val input = data.toNSData()
-        val encrypted = memScoped {
-            val error = alloc<CFErrorRefVar>()
-            SecKeyCreateEncryptedData(
-                key,
-                kSecKeyAlgorithmRSAEncryptionPKCS1,
-                CFBridgingRetain(input)!!.reinterpret(),
-                error.ptr
-            )
-        } ?: error("SecKeyCreateEncryptedData failed")
+        val inputRef = CFBridgingRetain(input)
+            ?: error("SecKeyCreateEncryptedData failed: 无法桥接明文")
+        val encrypted = try {
+            memScoped {
+                val error = alloc<CFErrorRefVar>()
+                val result = SecKeyCreateEncryptedData(
+                    key,
+                    kSecKeyAlgorithmRSAEncryptionPKCS1,
+                    inputRef.reinterpret(),
+                    error.ptr
+                )
+                if (result == null) {
+                    val reason = error.value
+                        ?.let { CFErrorCopyDescription(it) }
+                        ?.let { CFBridgingRelease(it) as? String }
+                        ?: "未知错误"
+                    error("SecKeyCreateEncryptedData failed: $reason")
+                }
+                result
+            }
+        } finally {
+            CFRelease(inputRef)
+        }
 
         return (CFBridgingRelease(encrypted) as NSData).toByteArray()
     }

@@ -1,5 +1,6 @@
 package com.zhchmmx.idutmaterial.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -11,12 +12,17 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Modifier
 import com.zhchmmx.idut.ui.PlatformWebView
+import com.zhchmmx.idutmaterial.compat.LocalContext
 import com.zhchmmx.idutmaterial.compat.PlatformContext
 import com.zhchmmx.idutmaterial.data.ModuleCatalog
 import com.zhchmmx.idutmaterial.data.SportsPlatform
+import com.zhchmmx.idutmaterial.notification.ReminderScheduler
+import com.zhchmmx.idutmaterial.compat.refreshIosNotificationStatus
+import com.zhchmmx.idutmaterial.compat.requestNotificationPermission
 
 /** iOS 共享路由栈：Android 用 Activity intent，iOS 在这里压栈/弹栈。 */
 sealed interface IosRoute {
@@ -87,6 +93,23 @@ actual class Navigator {
 /** iOS 根视图：栈空时是原版四 Tab 首页，否则渲染栈顶页面。 */
 @Composable
 fun IosRoot() {
+    val context = LocalContext.current
+
+    // 和 Android 的 MainActivity 对齐：启动后申请一次通知权限，并刷新设置页显示的状态。
+    LaunchedEffect(Unit) {
+        requestNotificationPermission(context)
+        refreshIosNotificationStatus()
+        ReminderScheduler.onAppStart(context)
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        IosRootContent()
+        IosDebugButton()
+    }
+}
+
+@Composable
+private fun IosRootContent() {
     val stack = IosNavHub.stack
     if (stack.isEmpty()) {
         AppRoot(navigator = Navigator())
