@@ -18,7 +18,7 @@ object IosLiveActivity {
     fun start() {
         NSNotificationCenter.defaultCenter.postNotificationName(
             START,
-            object = null,
+            `object` = null,
             userInfo = null
         )
     }
@@ -32,7 +32,7 @@ object IosLiveActivity {
     ) {
         NSNotificationCenter.defaultCenter.postNotificationName(
             UPDATE,
-            object = null,
+            `object` = null,
             userInfo = mapOf<Any?, Any?>(
                 "distanceMeters" to distanceMeters,
                 "goalMeters" to goalMeters,
@@ -46,7 +46,7 @@ object IosLiveActivity {
     fun stop() {
         NSNotificationCenter.defaultCenter.postNotificationName(
             STOP,
-            object = null,
+            `object` = null,
             userInfo = null
         )
     }
