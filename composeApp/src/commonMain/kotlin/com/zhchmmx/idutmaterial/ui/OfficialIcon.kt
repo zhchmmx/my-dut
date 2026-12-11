@@ -26,7 +26,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private val iconCache = LruCache<String, ImageBitmap>(48)
-private val failedIcons = mutableSetOf<String>()
 
 /**
  * 官方服务图标是服务端下发的图片地址。这里做一个很小的内存缓存，
@@ -113,17 +112,9 @@ fun ModuleIcon(
 
 private suspend fun loadIcon(url: String): ImageBitmap? = withContext(Dispatchers.Default) {
     iconCache.get(url)?.let { return@withContext it }
-    if (url in failedIcons) return@withContext null
     val result = runCatching { Http.bytes(url, mapOf("User-Agent" to "MyDUT")) }.getOrNull()
-    if (result == null || result.code !in 200..299) {
-        failedIcons.add(url)
-        return@withContext null
-    }
-    val bitmap = decodeBytes(result.data)
-    if (bitmap == null) {
-        failedIcons.add(url)
-        return@withContext null
-    }
+    if (result == null || result.code !in 200..299) return@withContext null
+    val bitmap = decodeBytes(result.data) ?: return@withContext null
     iconCache.put(url, bitmap)
     bitmap
 }

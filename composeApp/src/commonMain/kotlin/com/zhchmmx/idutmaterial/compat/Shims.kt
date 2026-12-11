@@ -144,23 +144,51 @@ expect object Build {
     val MODEL: String
 }
 
-/** 简单 LruCache 替身（官方图标/消息横幅内存缓存）。 */
+/**
+ * 简单 LruCache 替身（官方图标/消息横幅内存缓存）。
+ *
+ * 图片加载在 Dispatchers.Default 上并发执行，get/put 会同时访问同一个
+ * LinkedHashMap；LinkedHashMap 不是线程安全的，并发 remove/put/keys.first()
+ * 会出现迭代器越界（Kotlin/Native 上直接 abort）。这里用平台锁串行化。
+ */
 class LruCache<K : Any, V : Any>(private val maxSize: Int) {
     private val map = LinkedHashMap<K, V>()
+    private val lock = PlatformLock()
+
     fun get(key: K): V? {
-        val v = map.remove(key) ?: return null
-        map[key] = v
-        return v
-    }
-    fun put(key: K, value: V): V? {
-        val old = map.remove(key)
-        map[key] = value
-        while (map.size > maxSize && map.isNotEmpty()) {
-            map.remove(map.keys.first())
+        lock.lock()
+        return try {
+            val v = map.remove(key) ?: return null
+            map[key] = v
+            v
+        } finally {
+            lock.unlock()
         }
-        return old
     }
-    fun evictAll() { map.clear() }
+
+    fun put(key: K, value: V): V? {
+        lock.lock()
+        return try {
+            val old = map.remove(key)
+            map[key] = value
+            while (map.size > maxSize) {
+                val eldest = map.keys.firstOrNull() ?: break
+                map.remove(eldest)
+            }
+            old
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    fun evictAll() {
+        lock.lock()
+        try {
+            map.clear()
+        } finally {
+            lock.unlock()
+        }
+    }
 }
 
 /** JSONObject 便捷构造（org.json 语义已在 json 层复刻）。 */
