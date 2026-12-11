@@ -2,6 +2,7 @@ package com.zhchmmx.idutmaterial.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -15,6 +16,7 @@ import com.zhchmmx.idutmaterial.compat.toast
 import com.zhchmmx.idutmaterial.compat.webHostOrNull
 import com.zhchmmx.idutmaterial.data.AppSettings
 import com.zhchmmx.idutmaterial.data.AuthManager
+import com.zhchmmx.idutmaterial.data.Campus
 import com.zhchmmx.idutmaterial.data.CardRepository
 import com.zhchmmx.idutmaterial.data.Diagnostics
 import com.zhchmmx.idutmaterial.data.ExamCache
@@ -35,6 +37,7 @@ import com.zhchmmx.idutmaterial.web.AcademicLoadResult
 import com.zhchmmx.idutmaterial.web.AcademicWebReader
 import com.zhchmmx.idutmaterial.web.CardBalanceWebReader
 import com.zhchmmx.idutmaterial.web.NetworkWebReader
+import com.zhchmmx.idutmaterial.web.PanjinLogin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -227,14 +230,50 @@ fun CardHost(navigator: Navigator, onBack: () -> Unit) {
 @Composable
 fun NetworkHost(navigator: Navigator, onBack: () -> Unit) {
     val context = LocalContext.current
+    val campus by remember(context) { AppSettings.campusFlow(context) }.collectAsState()
     var refreshKey by remember { mutableIntStateOf(0) }
     var state by remember {
         mutableStateOf<NetworkUiState>(
-            NetworkRepository.cached(context)?.let { NetworkUiState.Content(it, fromCache = true) }
+            NetworkRepository.cached(context, campus)?.let { NetworkUiState.Content(it, fromCache = true) }
                 ?: NetworkUiState.Loading
         )
     }
-    LaunchedEffect(refreshKey) {
+    LaunchedEffect(refreshKey, campus) {
+        NetworkRepository.cached(context, campus)?.let {
+            state = NetworkUiState.Content(it, fromCache = true, refreshing = true)
+        } ?: run {
+            state = NetworkUiState.Loading
+        }
+
+        if (campus == Campus.PANJIN) {
+            val result = PanjinLogin.fetch(context, webHostOrNull(context))
+            when (result) {
+                is NetworkRepository.Result.Ok -> {
+                    NetworkRepository.cache(context, result.status)
+                    state = NetworkUiState.Content(result.status)
+                }
+
+                is NetworkRepository.Result.NeedLogin -> {
+                    val cache = NetworkRepository.cached(context, campus)
+                    state = if (cache != null) {
+                        NetworkUiState.Content(cache, fromCache = true, needLogin = true, notice = result.message)
+                    } else {
+                        NetworkUiState.Failure(result.message, needLogin = true)
+                    }
+                }
+
+                is NetworkRepository.Result.Error -> {
+                    val cache = NetworkRepository.cached(context, campus)
+                    state = if (cache != null) {
+                        NetworkUiState.Content(cache, fromCache = true, notice = result.message)
+                    } else {
+                        NetworkUiState.Failure(result.message)
+                    }
+                }
+            }
+            return@LaunchedEffect
+        }
+
         val result = withContext(Dispatchers.Default) { NetworkRepository.load(context) }
         when (result) {
             is NetworkRepository.Result.Ok -> {
@@ -242,9 +281,16 @@ fun NetworkHost(navigator: Navigator, onBack: () -> Unit) {
                 NetworkRepository.cache(context, stable)
                 state = NetworkUiState.Content(stable, fromCache = stable !== result.status)
             }
+            is NetworkRepository.Result.NeedLogin -> {
+                NetworkRepository.cached(context, campus)?.let {
+                    state = NetworkUiState.Content(it, fromCache = true, needLogin = true, notice = result.message)
+                } ?: run {
+                    state = NetworkUiState.Failure(result.message, needLogin = true)
+                }
+            }
             is NetworkRepository.Result.Error -> {
-                NetworkRepository.cached(context)?.let {
-                    state = NetworkUiState.Content(it, fromCache = true)
+                NetworkRepository.cached(context, campus)?.let {
+                    state = NetworkUiState.Content(it, fromCache = true, notice = result.message)
                 }
                 val reader = NetworkWebReader(
                     activity = webHostOrNull(context),
@@ -254,7 +300,7 @@ fun NetworkHost(navigator: Navigator, onBack: () -> Unit) {
                         state = NetworkUiState.Content(stable, fromCache = false)
                     },
                     onFailure = { message ->
-                        if (NetworkRepository.cached(context) == null) {
+                        if (NetworkRepository.cached(context, campus) == null) {
                             state = NetworkUiState.Failure(message)
                         }
                     }
@@ -264,12 +310,20 @@ fun NetworkHost(navigator: Navigator, onBack: () -> Unit) {
         }
     }
     NetworkScreen(
+        campus = campus,
         state = state,
+        showNetPay = campus != Campus.PANJIN,
         onBack = onBack,
         onRefresh = { refreshKey += 1 },
+        onLogin = { navigator.openLogin() },
         onOpenWeb = {
             AuthManager.injectSession(context)
-            openWebPage(context, ModuleCatalog.NETWORK_SELF, "网络自助（网页版）", false)
+            openWebPage(
+                context,
+                if (campus == Campus.PANJIN) ModuleCatalog.PANJIN_NETWORK_SELF else ModuleCatalog.NETWORK_SELF,
+                "网络自助（网页版）",
+                false
+            )
         },
         onNetPay = {
             AuthManager.injectSession(context)

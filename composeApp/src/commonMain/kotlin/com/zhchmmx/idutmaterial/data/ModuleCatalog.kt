@@ -60,6 +60,8 @@ object ModuleCatalog {
             "&redirect_uri=https%3a%2f%2flightapp.m.dlut.edu.cn%2fcheck%2fnethelp" +
             "&response_type=code&scope=base_api&state=dlut"
     const val SMART_XUEGONG = ""
+    /** 盘锦校区锐捷 SAM+ 自助中心（校外可访问，登录走统一认证）。 */
+    const val PANJIN_NETWORK_SELF = "http://pjrz.dlut.edu.cn/sam-self/"
     /**
      * 校园地图。原站是 http，浏览器会直接拒掉 geolocation，
      * 所以走 WebVPN 的 https 入口，让页面处在安全上下文里。

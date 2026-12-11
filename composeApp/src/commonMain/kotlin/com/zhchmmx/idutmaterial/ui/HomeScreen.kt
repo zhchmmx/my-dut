@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhchmmx.idutmaterial.compat.WebHost
 import com.zhchmmx.idutmaterial.data.AuthManager
+import com.zhchmmx.idutmaterial.data.AppSettings
+import com.zhchmmx.idutmaterial.data.Campus
 import com.zhchmmx.idutmaterial.data.CampusModule
 import com.zhchmmx.idutmaterial.data.CardRepository
 import com.zhchmmx.idutmaterial.data.ExamData
@@ -69,6 +71,7 @@ import com.zhchmmx.idutmaterial.web.AcademicLoadResult
 import com.zhchmmx.idutmaterial.web.AcademicWebReader
 import com.zhchmmx.idutmaterial.web.CardBalanceWebReader
 import com.zhchmmx.idutmaterial.web.NetworkWebReader
+import com.zhchmmx.idutmaterial.web.PanjinLogin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -119,6 +122,7 @@ fun HomeScreen(
     }
     var now by remember { mutableStateOf(LocalTime.now()) }
     var needWebBalance by remember { mutableStateOf(false) }
+    val campus by remember(context) { AppSettings.campusFlow(context) }.collectAsState()
     var networkStatus by remember { mutableStateOf<NetworkRepository.Status?>(null) }
     var networkHint by remember { mutableStateOf("正在读取流量…") }
     var examData by remember { mutableStateOf<ExamData?>(null) }
@@ -237,11 +241,41 @@ fun HomeScreen(
         needWebBalance = false
     }
 
-    LaunchedEffect(refreshKey) {
-        NetworkRepository.cached(context)?.let {
+    LaunchedEffect(refreshKey, loggedIn, campus) {
+        NetworkRepository.cached(context, campus)?.let {
             networkStatus = it
             networkHint = "上次同步"
         }
+
+        if (campus == Campus.PANJIN) {
+            networkHint = when {
+                networkStatus != null -> "上次同步"
+                !loggedIn -> "登录后查看"
+                else -> "正在同步盘锦校园网…"
+            }
+            val result = PanjinLogin.fetch(context, webHostOrNull(context))
+            when (result) {
+                is NetworkRepository.Result.Ok -> {
+                    NetworkRepository.cache(context, result.status)
+                    networkStatus = result.status
+                    networkHint = ""
+                }
+
+                is NetworkRepository.Result.NeedLogin -> {
+                    networkHint = when {
+                        networkStatus != null -> "上次同步 · 登录已过期"
+                        loggedIn -> "点一下重新登录同步"
+                        else -> "登录后查看"
+                    }
+                }
+
+                is NetworkRepository.Result.Error -> {
+                    networkHint = if (networkStatus == null) "流量数据没读到" else "上次同步 · 刷新失败"
+                }
+            }
+            return@LaunchedEffect
+        }
+
         val result = withContext(Dispatchers.Default) {
             NetworkRepository.load(context.applicationContext)
         }
@@ -251,6 +285,10 @@ fun HomeScreen(
                 NetworkRepository.cache(context, stable)
                 networkStatus = stable
                 networkHint = if (stable === result.status) "" else "上次同步"
+            }
+
+            is NetworkRepository.Result.NeedLogin -> {
+                networkHint = if (networkStatus == null) "登录后查看" else "上次同步 · 登录已过期"
             }
 
             is NetworkRepository.Result.Error -> {

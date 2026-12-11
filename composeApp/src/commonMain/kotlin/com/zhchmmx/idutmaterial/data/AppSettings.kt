@@ -3,6 +3,18 @@ package com.zhchmmx.idutmaterial.data
 import com.zhchmmx.idutmaterial.compat.getSharedPreferences
 
 import com.zhchmmx.idutmaterial.compat.PlatformContext as Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** 校园网校区。主校区走 Dr.COM，盘锦校区走锐捷 SAM+ 自助中心。 */
+enum class Campus(val id: String, val label: String) {
+    MAIN("main", "主校区"),
+    PANJIN("panjin", "盘锦校区");
+
+    companion object {
+        fun fromId(id: String?): Campus = entries.firstOrNull { it.id == id } ?: MAIN
+    }
+}
 
 /**
  * 应用的全局开关。默认开启，设置页只负责持久化和即时生效。
@@ -10,6 +22,7 @@ import com.zhchmmx.idutmaterial.compat.PlatformContext as Context
 object AppSettings {
 
     private const val PREFS = "app_settings"
+    private const val KEY_CAMPUS = "campus"
     private const val KEY_COURSE_REMINDER = "course_reminder"
     private const val KEY_EXAM_REMINDER = "exam_reminder"
     private const val KEY_MESSAGE_NOTIFY = "message_notify"
@@ -18,6 +31,31 @@ object AppSettings {
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, 0)
+
+    private val _campusFlow = MutableStateFlow(Campus.MAIN)
+    private var campusLoaded = false
+
+    fun campus(context: Context): Campus {
+        if (!campusLoaded) {
+            _campusFlow.value = Campus.fromId(prefs(context).getString(KEY_CAMPUS, null))
+            campusLoaded = true
+        }
+        return _campusFlow.value
+    }
+
+    fun campusFlow(context: Context): StateFlow<Campus> {
+        campus(context)
+        return _campusFlow
+    }
+
+    /** 切换校区后清掉上一次的网络状态缓存，避免把另一个校区的数据当成自己的。 */
+    fun setCampus(context: Context, campus: Campus) {
+        val changed = campus(context) != campus
+        prefs(context).edit().putString(KEY_CAMPUS, campus.id).apply()
+        campusLoaded = true
+        _campusFlow.value = campus
+        if (changed) NetworkRepository.clearCache(context)
+    }
 
     fun isCourseReminderEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_COURSE_REMINDER, true)
