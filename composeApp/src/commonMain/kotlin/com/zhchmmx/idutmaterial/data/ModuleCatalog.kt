@@ -17,6 +17,12 @@ enum class ModuleCategory(val label: String) {
 }
 
 /**
+ * 入口来源。自建服务和学校原版服务是两套东西，永远分开处理：
+ * 即使名字一样，也不能互相顶替、合并或改标记。
+ */
+enum class ModuleOrigin { BUILT_IN, OFFICIAL }
+
+/**
  * 一个功能入口。url 指向学校原有网页系统，原生模块用 id 在路由里拦截。
  */
 data class CampusModule(
@@ -32,8 +38,11 @@ data class CampusModule(
     val iconUrl: String? = null,
     val officialType: String? = null,
     val officialAppId: String? = null,
-    val isOfficial: Boolean = false
-)
+    val origin: ModuleOrigin = ModuleOrigin.BUILT_IN
+) {
+    /** 只由来源决定，不由名字或 id 推断：自建服务永远不是原版，原版也永远不是自建。 */
+    val isOfficial: Boolean get() = origin == ModuleOrigin.OFFICIAL
+}
 
 object ModuleCatalog {
 

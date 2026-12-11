@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.zhchmmx.idutmaterial.data.CampusModule
 import com.zhchmmx.idutmaterial.data.ModuleCatalog
 import com.zhchmmx.idutmaterial.data.ModuleCategory
+import com.zhchmmx.idutmaterial.data.ModuleOrigin
 import com.zhchmmx.idutmaterial.data.OfficialServiceStore
 
 @Composable
@@ -123,11 +124,12 @@ fun ServicesScreen(
                 item {
                     SectionTitle(text = category.label)
                 }
-                items(categoryItems, key = { it.id }) { module ->
+                items(categoryItems, key = { "${it.origin}-${it.id}" }) { module ->
                     EntryRow(
                         module = module,
                         onClick = { onOpenModule(module) },
-                        onRemove = if (module.isOfficial) {
+                        // 只有原版条目能删；自建服务永远不出现删除按钮。
+                        onRemove = if (module.origin == ModuleOrigin.OFFICIAL) {
                             { onRemoveOfficial(module) }
                         } else {
                             null

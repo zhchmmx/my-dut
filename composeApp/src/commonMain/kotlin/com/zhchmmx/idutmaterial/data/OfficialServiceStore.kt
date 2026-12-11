@@ -23,6 +23,13 @@ object OfficialServiceStore {
     private const val PREFS = "official_service_entries"
     private const val KEY_ENTRIES = "entries"
 
+    /**
+     * 原版条目的 id 固定带这个前缀。读出来时必须满足这个前缀、且不能撞上自建模块的 id，
+     * 否则说明是脏数据，直接丢弃——绝不允许一条原版条目冒充自建服务，也绝不允许
+     * 自建服务的 id 从这里读出来被当成原版。
+     */
+    private const val ID_PREFIX = "official_"
+
     fun load(context: Context): List<CampusModule> {
         val raw = prefs(context).getString(KEY_ENTRIES, null) ?: return emptyList()
         return runCatching {
@@ -33,6 +40,8 @@ object OfficialServiceStore {
                 val name = item.optString("name").trim()
                 val url = item.optString("url").trim()
                 if (id.isBlank() || name.isBlank() || !url.startsWith("http")) return@mapNotNull null
+                if (!id.startsWith(ID_PREFIX)) return@mapNotNull null
+                if (ModuleCatalog.byId(id) != null) return@mapNotNull null
                 CampusModule(
                     id = id,
                     name = name,
@@ -45,7 +54,7 @@ object OfficialServiceStore {
                     iconUrl = item.optString("icon_url").takeIf { it.isNotBlank() },
                     officialType = item.optString("type").takeIf { it.isNotBlank() },
                     officialAppId = item.optString("app_id").takeIf { it.isNotBlank() },
-                    isOfficial = true
+                    origin = ModuleOrigin.OFFICIAL
                 )
             }
         }.getOrDefault(emptyList())
@@ -77,7 +86,7 @@ object OfficialServiceStore {
             iconUrl = entry.icon,
             officialType = entry.type.takeIf { it.isNotBlank() },
             officialAppId = entry.appId.takeIf { it.isNotBlank() },
-            isOfficial = true
+            origin = ModuleOrigin.OFFICIAL
         )
         save(context, next)
         return true
@@ -87,7 +96,7 @@ object OfficialServiceStore {
         val seed = entry.appId
             .ifBlank { entry.url }
             .ifBlank { entry.name }
-        return "official_" + UUID.nameUUIDFromBytes(seed.encodeToByteArray())
+        return ID_PREFIX + UUID.nameUUIDFromBytes(seed.encodeToByteArray())
     }
 
     private fun save(context: Context, modules: List<CampusModule>) {
@@ -102,6 +111,7 @@ object OfficialServiceStore {
                     .put("type", module.officialType)
                     .put("app_id", module.officialAppId)
                     .put("icon_url", module.iconUrl)
+                    .put("origin", module.origin.name)
             )
         }
         prefs(context).edit().putString(KEY_ENTRIES, array.toString()).apply()
