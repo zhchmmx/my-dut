@@ -2,9 +2,11 @@ package com.zhchmmx.idutmaterial.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Language
@@ -39,6 +41,7 @@ import com.zhchmmx.idut.platform.CookieBridge
 import com.zhchmmx.idutmaterial.compat.LocalContext
 import com.zhchmmx.idutmaterial.compat.refreshIosNotificationStatus
 import com.zhchmmx.idutmaterial.compat.requestNotificationPermission
+import com.zhchmmx.idutmaterial.compat.toast
 import com.zhchmmx.idutmaterial.data.AuthManager
 import com.zhchmmx.idutmaterial.data.ModuleCatalog
 import com.zhchmmx.idutmaterial.data.SportsPlatform
@@ -100,7 +103,6 @@ actual class Navigator {
     actual fun openNative(id: String) {
         when (id) {
             "campus_run" -> IosNavHub.push(IosRoute.Native("campus_run"))
-            "smart_xuegong" -> IosNavHub.push(IosRoute.Native("smart_xuegong"))
             "physique" -> IosNavHub.push(
                 IosRoute.SportsWeb(SportsPlatform.PATH_PHYSIQUE, "体质测评", loginMode = false)
             )
@@ -158,7 +160,6 @@ private fun IosRootContent() {
             "ecard" -> CardHost(navigator, back)
             "network" -> NetworkHost(navigator, back)
             "virtual_card" -> VirtualCardHost(navigator, back)
-            "smart_xuegong" -> SmartXuegongHost(navigator, back)
             "campus_run" -> IosCampusRunHost(navigator, back)
             "settings" -> SettingsScreen(back)
             else -> AppRoot(navigator)
@@ -188,6 +189,12 @@ private fun IosWebScreen(route: IosRoute.Web, onBack: () -> Unit) {
     val controller = remember(route.url) {
         IosWebController().apply {
             configure(route.desktop, route.weishao, route.thenUrl, route.thenMatch)
+            onExternalOpenFailed = { scheme ->
+                toast(context, "手机里没有能打开 ${scheme}:// 的应用")
+            }
+            onCardTargetMissing = {
+                toast(context, "没有找到带参数的入口，请在玉兰卡首页里点充值/流水")
+            }
         }
     }
     var menuOpen by remember { mutableStateOf(false) }
@@ -208,9 +215,11 @@ private fun IosWebScreen(route: IosRoute.Web, onBack: () -> Unit) {
     }
 
     Scaffold(
+        modifier = Modifier.statusBarsPadding(),
         topBar = {
             TopAppBar(
                 title = { Text(route.title) },
+                windowInsets = WindowInsets(0, 0, 0, 0),
                 navigationIcon = {
                     IconButton(onClick = {
                         // 和 Android 的系统返回一致：先退网页历史，再退页面。

@@ -570,22 +570,7 @@ class SportsWebActivity : ComponentActivity(), Diagnosable {
         }
     }
 
-    private fun webVpnConfigScript(): String {
-        val base = SportsPlatform.wrap(SportsPlatform.DIRECT_ORIGIN + "/")
-        val base2 = SportsPlatform.wrap(SportsPlatform.DIRECT_ORIGIN + "/serviceGui/")
-        val ftp = SportsPlatform.wrap("http://202.118.65.138:8000/image")
-        return """
-            const serverConfig = {
-              BASE_URL: "$base",
-              BASE_URL2: "$base2",
-              BASE_URL_FTP: "$ftp",
-              BASE_URL_IMG: "$ftp",
-              VER_CODE: true,
-              MOCK: false,
-              COLLEGE: "DLLG"
-            };
-        """.trimIndent()
-    }
+    private fun webVpnConfigScript(): String = SportsPlatform.mobileConfigScript()
 
     private fun loadDirect() {
         webVpnMode = false

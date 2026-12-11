@@ -9,7 +9,6 @@ import com.zhchmmx.idutmaterial.ExamActivity
 import com.zhchmmx.idutmaterial.LoginActivity
 import com.zhchmmx.idutmaterial.NetworkActivity
 import com.zhchmmx.idutmaterial.ScheduleActivity
-import com.zhchmmx.idutmaterial.SmartXuegongActivity
 import com.zhchmmx.idutmaterial.openWeb
 import com.zhchmmx.idutmaterial.web.SportsWebActivity
 import com.zhchmmx.idutmaterial.data.SportsPlatform
@@ -23,7 +22,6 @@ actual class Navigator(private val activity: ComponentActivity) {
             "ecard" -> activity.startActivity(Intent(activity, CardActivity::class.java))
             "network" -> activity.startActivity(Intent(activity, NetworkActivity::class.java))
             "campus_run" -> activity.startActivity(Intent(activity, CampusRunActivity::class.java))
-            "smart_xuegong" -> activity.startActivity(Intent(activity, SmartXuegongActivity::class.java))
             "physique" -> activity.startActivity(
                 Intent(activity, SportsWebActivity::class.java).apply {
                     putExtra(SportsWebActivity.EXTRA_MODE, SportsWebActivity.MODE_VIEW)

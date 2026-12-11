@@ -2,9 +2,11 @@ package com.zhchmmx.idutmaterial.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.MoreVert
@@ -35,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.zhchmmx.idut.json.JSONObject
 import com.zhchmmx.idut.platform.CookieBridge
 import com.zhchmmx.idutmaterial.compat.LocalContext
+import com.zhchmmx.idutmaterial.compat.toast
 import com.zhchmmx.idutmaterial.data.AuthManager
 import com.zhchmmx.idutmaterial.data.SportsPlatform
 import com.zhchmmx.idutmaterial.data.SportsProbeState
@@ -58,7 +61,16 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val controller = remember(route) {
         IosWebController().apply {
-            configure(desktop = false, weishao = true, thenUrl = null, thenMatch = null)
+            configure(
+                desktop = false,
+                weishao = true,
+                thenUrl = null,
+                thenMatch = null,
+                sportsMode = true
+            )
+            onExternalOpenFailed = { scheme ->
+                toast(context, "手机里没有能打开 ${scheme}:// 的应用")
+            }
         }
     }
     var menuOpen by remember { mutableStateOf(false) }
@@ -69,10 +81,12 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
     var captureAttempts by remember { mutableStateOf(0) }
     var usedDirectFallback by remember { mutableStateOf(false) }
 
-    val target = remember(route.path) {
-        SportsPlatform.wrap(SportsPlatform.directUrl(route.path))
+    var target by remember(route.path) {
+        mutableStateOf(SportsPlatform.webVpnUrl(route.path))
     }
-    val direct = remember(route.path) { SportsPlatform.directUrl(route.path) }
+    var direct by remember(route.path) {
+        mutableStateOf(SportsPlatform.directUrl(route.path))
+    }
 
     fun loadTarget(delayMs: Long = 0L) {
         if (targetRequested) return
@@ -87,6 +101,18 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
     LaunchedEffect(route) {
         AuthManager.injectSession(context)
         CookieBridge.flush()
+        // 和 Android 的 SportsWebActivity 一样，先问学校服务端下发的原版入口；
+        // 之前 iOS 直接拿写死的 /mobile 拼 WebVPN，平台换入口后就会白屏。
+        val resolved = runCatching {
+            SportsPlatform.entryUrl(context, route.path, force = true)
+        }.getOrDefault(SportsPlatform.directUrl(route.path))
+        target = when {
+            SportsPlatform.isWebVpn(resolved) -> resolved
+            resolved.startsWith("https://") -> resolved
+            else -> SportsPlatform.wrap(resolved)
+        }
+        direct = resolved.takeIf { !SportsPlatform.isWebVpn(it) }
+            ?: SportsPlatform.directUrl(route.path)
         ready = true
         controller.load(target)
         targetRequested = true
@@ -133,9 +159,11 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
     }
 
     Scaffold(
+        modifier = Modifier.statusBarsPadding(),
         topBar = {
             TopAppBar(
                 title = { Text(route.title) },
+                windowInsets = WindowInsets(0, 0, 0, 0),
                 navigationIcon = {
                     IconButton(onClick = {
                         if (!controller.goBack()) onBack()

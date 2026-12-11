@@ -87,6 +87,10 @@ object OfficialAppRepository {
 
     private class VariantFailedException : Exception()
 
+    /** 本地缓存的学校原版服务；启动时用它把默认入口先补进服务列表。 */
+    fun cachedEntries(context: Context): List<OfficialAppEntry> =
+        runCatching { readCache(context)?.entries.orEmpty() }.getOrDefault(emptyList())
+
     suspend fun load(context: Context, force: Boolean = false): OfficialAppResult =
         withContext(Dispatchers.Default) {
             if (!force) {

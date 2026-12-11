@@ -40,6 +40,8 @@ import com.zhchmmx.idutmaterial.data.HomeShortcutStore
 import com.zhchmmx.idutmaterial.data.LoginBus
 import com.zhchmmx.idutmaterial.data.MessageRepository
 import com.zhchmmx.idutmaterial.data.ModuleCatalog
+import com.zhchmmx.idutmaterial.data.OfficialAppRepository
+import com.zhchmmx.idutmaterial.data.OfficialServiceBootstrap
 import com.zhchmmx.idutmaterial.data.OfficialServiceStore
 import com.zhchmmx.idutmaterial.data.SchoolAppRepository
 import com.zhchmmx.idutmaterial.data.SportsPlatform
@@ -82,6 +84,8 @@ fun AppRoot(navigator: Navigator, startTab: Int = 0) {
         // 首帧之后再做网络/初始化，避免冷启动时把启动页拖住。
         awaitFirstFrame()
         UpdateManager.check(context, manual = false)
+        // 先拿上次缓存的学校服务列表补默认入口，不联网、不拖首屏。
+        if (OfficialServiceBootstrap.seedFromCache(context) > 0) refreshKey += 1
     }
     LaunchedEffect(Unit) {
         // CookieManager / WebView 首次初始化可能耗时数百毫秒到数秒，必须等首帧绘制完。
@@ -97,6 +101,7 @@ fun AppRoot(navigator: Navigator, startTab: Int = 0) {
     }
 
     // 登录后顺手缓存原版服务端的“成绩查询”入口，之后点成绩可以直接开网页。
+    // 顺便把学校原版服务列表拉一次，确保五个默认入口不是只在“全部服务”页才出现。
     LaunchedEffect(loggedIn) {
         if (loggedIn) {
             runCatching {
@@ -106,6 +111,17 @@ fun AppRoot(navigator: Navigator, startTab: Int = 0) {
                     cacheKey = "grade_query",
                     force = false
                 )
+            }
+            runCatching {
+                val result = OfficialAppRepository.load(context, force = false)
+                if (result is com.zhchmmx.idutmaterial.data.OfficialAppResult.Ok) {
+                    if (OfficialServiceBootstrap.seed(
+                            context,
+                            result.entries,
+                            markDone = !result.fromCache
+                        ) > 0
+                    ) refreshKey += 1
+                }
             }
         }
     }
@@ -152,8 +168,6 @@ fun AppRoot(navigator: Navigator, startTab: Int = 0) {
             navigator.openNative("network")
         } else if (module.id == "campus_run") {
             navigator.openNative("campus_run")
-        } else if (module.id == "smart_xuegong") {
-            navigator.openNative("smart_xuegong")
         } else if (module.id == "physique") {
             // 原版走 SportsWebActivity（MODE_VIEW + PATH_PHYSIQUE）：
             // 它负责直连/网关切换、CAS 换票注入和平台会话捕获。

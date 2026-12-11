@@ -71,7 +71,10 @@ internal fun BackgroundLayer(
 
 @Composable
 private fun PatternLayer(appearance: Appearance, alpha: Float, modifier: Modifier) {
-    val tint = MaterialTheme.colorScheme.onSurfaceVariant
+    // 花纹本身是白色线稿，原来用 onSurfaceVariant + 26% 透明度，浅色背景上几乎看不见。
+    // 换成强调色并抬高有效透明度，暗色/亮色都能看出纹理。
+    val tint = MaterialTheme.colorScheme.primary
+    val drawAlpha = (alpha * 1.8f).coerceIn(0f, 0.82f)
     val magnolia = remember { com.zhchmmx.idutmaterial.compat.patternImage("pattern_magnolia") }
     val emblem = remember { com.zhchmmx.idutmaterial.compat.patternImage("pattern_dut") }
     if (magnolia == null && emblem == null) return
@@ -81,7 +84,7 @@ private fun PatternLayer(appearance: Appearance, alpha: Float, modifier: Modifie
                 drawCornerArt(
                     image = it,
                     tint = tint,
-                    alpha = alpha * 0.85f,
+                    alpha = drawAlpha,
                     widthFraction = 0.72f,
                     rightOverflow = 0.03f,
                     topOverflow = 0.14f
@@ -92,7 +95,7 @@ private fun PatternLayer(appearance: Appearance, alpha: Float, modifier: Modifie
                 drawCornerArt(
                     image = it,
                     tint = tint,
-                    alpha = alpha * 0.85f,
+                    alpha = drawAlpha,
                     widthFraction = 0.40f,
                     rightOverflow = 0.08f,
                     topOverflow = 0.16f

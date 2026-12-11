@@ -23,6 +23,7 @@ import com.zhchmmx.idutmaterial.data.ModuleCatalog
 import com.zhchmmx.idutmaterial.data.NetworkRepository
 import com.zhchmmx.idutmaterial.data.OfficialAppRepository
 import com.zhchmmx.idutmaterial.data.OfficialAppResult
+import com.zhchmmx.idutmaterial.data.OfficialServiceBootstrap
 import com.zhchmmx.idutmaterial.data.OfficialServiceStore
 import com.zhchmmx.idutmaterial.data.ScheduleRepository
 import com.zhchmmx.idutmaterial.data.SessionRefresher
@@ -292,11 +293,15 @@ fun AllServicesHost(navigator: Navigator, onBack: () -> Unit) {
         SessionRefresher.ensureSkey(context)
         AuthManager.injectSession(context)
         state = when (val result = OfficialAppRepository.load(context, force)) {
-            is OfficialAppResult.Ok -> AllServicesUiState.Content(
-                entries = result.entries,
-                fromCache = result.fromCache,
-                savedAt = result.savedAt
-            )
+            is OfficialAppResult.Ok -> {
+                OfficialServiceBootstrap.seed(context, result.entries, markDone = !result.fromCache)
+                addedIds = OfficialServiceStore.addedIds(context)
+                AllServicesUiState.Content(
+                    entries = result.entries,
+                    fromCache = result.fromCache,
+                    savedAt = result.savedAt
+                )
+            }
             is OfficialAppResult.Failure -> AllServicesUiState.Failure(
                 message = result.message,
                 needLogin = result.needLogin

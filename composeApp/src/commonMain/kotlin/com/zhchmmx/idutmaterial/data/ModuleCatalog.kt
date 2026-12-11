@@ -1,16 +1,13 @@
 package com.zhchmmx.idutmaterial.data
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.DirectionsRun
 import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -143,32 +140,6 @@ object ModuleCatalog {
             icon = Icons.Outlined.CreditCard
         ),
         CampusModule(
-            id = "smart_library",
-            name = "智慧图书馆",
-            description = "座位、研修间、存包柜预约",
-            url = "https://smart.lib.dlut.edu.cn/",
-            category = ModuleCategory.LIFE,
-            icon = Icons.Outlined.MenuBook
-        ),
-        CampusModule(
-            id = "library_borrow",
-            name = "图书借阅",
-            description = "借阅、委托、账目与遗失赔偿查询",
-            url = LIBRARY_BORROW,
-            category = ModuleCategory.LIFE,
-            icon = Icons.Outlined.MenuBook,
-            note = "网页"
-        ),
-        CampusModule(
-            id = "activity_signup",
-            name = "活动报名",
-            description = "校内活动报名与领票",
-            url = ACTIVITY_SIGNUP,
-            category = ModuleCategory.LIFE,
-            icon = Icons.Outlined.ConfirmationNumber,
-            note = "网页"
-        ),
-        CampusModule(
             id = "campus_run",
             name = "校园跑",
             description = "健身长跑状态、距离与打卡倒计时",
@@ -190,15 +161,6 @@ object ModuleCatalog {
 
         // 校园
         CampusModule(
-            id = "smart_xuegong",
-            name = "智慧学工",
-            description = "学工应用、荣誉称号、勤工助学与调退宿",
-            url = SMART_XUEGONG,
-            category = ModuleCategory.CAMPUS,
-            icon = Icons.Outlined.School,
-            note = "网页"
-        ),
-        CampusModule(
             id = "campus_map",
             name = "校园地图",
             description = "教学楼、食堂、场馆位置与导航",
@@ -207,21 +169,12 @@ object ModuleCatalog {
             icon = Icons.Outlined.Map,
             needsLogin = false,
             note = "网页"
-        ),
-        CampusModule(
-            id = "ehall",
-            name = "办事大厅",
-            description = "80+ 项线上办事与审批服务",
-            url = EHALL,
-            category = ModuleCategory.CAMPUS,
-            icon = Icons.Outlined.Apps
         )
     )
 
     val quickAccess: List<CampusModule> = modules.filter {
         it.id in setOf(
-            "schedule", "ecard", "score", "ehall", "physique", "campus_run",
-            "smart_library", "smart_xuegong"
+            "schedule", "ecard", "score", "physique", "campus_run"
         )
     }
 

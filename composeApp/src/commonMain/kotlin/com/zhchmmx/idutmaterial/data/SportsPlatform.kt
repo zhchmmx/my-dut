@@ -1,6 +1,7 @@
 package com.zhchmmx.idutmaterial.data
 
 import com.zhchmmx.idutmaterial.compat.Locale
+import com.zhchmmx.idutmaterial.compat.PlatformContext
 import com.zhchmmx.idutmaterial.compat.formatString
 
 import com.zhchmmx.idutmaterial.compat.URLEncoder
@@ -54,6 +55,44 @@ object SportsPlatform {
     }
 
     fun isWebVpn(url: String): Boolean = url.startsWith(WEBVPN_ORIGIN)
+
+    /**
+     * 体育平台的入口地址。Android 和 iOS 都先问学校服务端下发的原版入口，
+     * 没有再退回写死的 /mobile 地址；这样平台换域名/加 verify 时两端一起生效。
+     */
+    suspend fun entryUrl(
+        context: PlatformContext,
+        path: String,
+        force: Boolean = false
+    ): String {
+        val app = runCatching {
+            SchoolAppRepository.resolve(context, force = force)
+        }.getOrNull()
+        val raw = app?.url?.takeIf { it.startsWith("http") } ?: directUrl(path)
+        return officialUrl(raw, app?.type, AuthManager.verify(context))
+    }
+
+    /**
+     * WebVPN 下平台页面的 mobile-server-config.js 会被代理回来，但里面仍写着
+     * 内网 202.118.65.138:8081。Android 直接在 shouldInterceptRequest 里换掉这个文件；
+     * iOS 没有等价能力，所以把同一份配置放在 common，至少保证两个平台地址一致。
+     */
+    fun mobileConfigScript(): String {
+        val base = wrap("$DIRECT_ORIGIN/")
+        val base2 = wrap("$DIRECT_ORIGIN/serviceGui/")
+        val ftp = wrap("http://202.118.65.138:8000/image")
+        return """
+            const serverConfig = {
+              BASE_URL: "$base",
+              BASE_URL2: "$base2",
+              BASE_URL_FTP: "$ftp",
+              BASE_URL_IMG: "$ftp",
+              VER_CODE: true,
+              MOCK: false,
+              COLLEGE: "DLLG"
+            };
+        """.trimIndent()
+    }
 
     private fun appendQuery(raw: String, params: List<Pair<String, String>>): String {
         if (params.isEmpty()) return raw

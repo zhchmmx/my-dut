@@ -29,6 +29,8 @@ import platform.Foundation.NSURLRequest
 import platform.Foundation.NSTimer
 import platform.UIKit.UIApplication
 import platform.WebKit.WKNavigation
+import platform.WebKit.WKNavigationAction
+import platform.WebKit.WKNavigationActionPolicy
 import platform.WebKit.WKNavigationDelegateProtocol
 import platform.WebKit.WKScriptMessage
 import platform.WebKit.WKScriptMessageHandlerProtocol
@@ -39,6 +41,7 @@ import platform.WebKit.WKUserScriptInjectionTime
 import platform.WebKit.WKWebView
 import platform.WebKit.WKWebViewConfiguration
 import platform.WebKit.WKWebsiteDataStore
+import platform.WebKit.WKWindowFeatures
 import platform.darwin.NSObject
 import platform.darwin.dispatch_after
 import platform.darwin.dispatch_get_main_queue
@@ -66,7 +69,11 @@ private const val MOBILE_UA =
 class IosWebController {
     internal var webView: WKWebView? = null
         private set
+    /** WKWebView 的 delegate 是 weak，必须自己强引用，否则回调对象会被释放。 */
+    private var navigationDelegate: WKWebNavigationDelegate? = null
+    private var uiDelegate: WKWebUIDelegate? = null
     private var geoHandler: WKGeoHandler? = null
+    private var externalHandler: WKExternalHandler? = null
 
     var desktop by mutableStateOf(false)
         private set
@@ -83,20 +90,32 @@ class IosWebController {
 
     var onPageFinished: ((String) -> Unit)? = null
     var onPageError: ((String) -> Unit)? = null
+    /** 手机没装支付宝/微信等 App 时给页面层一个提示入口。 */
+    var onExternalOpenFailed: ((String) -> Unit)? = null
+    /** 卡系统首页里没找到带参数的充值/流水入口，不再拿裸地址撞 404。 */
+    var onCardTargetMissing: (() -> Unit)? = null
 
     private var thenUrl: String? = null
     private var thenMatch: String? = null
+    private var sportsMode = false
     private var thenAttempts = 0
     private var thenNavigated = false
     private var onCardHost = false
     private var pageTimer: NSTimer? = null
     private var pendingUrl: String? = null
 
-    fun configure(desktop: Boolean, weishao: Boolean, thenUrl: String?, thenMatch: String?) {
+    fun configure(
+        desktop: Boolean,
+        weishao: Boolean,
+        thenUrl: String?,
+        thenMatch: String?,
+        sportsMode: Boolean = false
+    ) {
         this.desktop = desktop
         this.weishao = weishao
         this.thenUrl = thenUrl
         this.thenMatch = thenMatch
+        this.sportsMode = sportsMode
     }
 
     internal fun makeConfiguration(): WKWebViewConfiguration {
@@ -111,16 +130,39 @@ class IosWebController {
                 forMainFrameOnly = false
             )
         )
+        config.userContentController.addUserScript(
+            WKUserScript(
+                source = EXTERNAL_LINK_SCRIPT,
+                injectionTime = WKUserScriptInjectionTime.WKUserScriptInjectionTimeAtDocumentStart,
+                forMainFrameOnly = false
+            )
+        )
+        if (sportsMode) {
+            config.userContentController.addUserScript(
+                WKUserScript(
+                    source = SPORTS_REWRITE_SCRIPT,
+                    injectionTime = WKUserScriptInjectionTime.WKUserScriptInjectionTimeAtDocumentStart,
+                    forMainFrameOnly = false
+                )
+            )
+        }
         val handler = WKGeoHandler(this)
         geoHandler = handler
         config.userContentController.addScriptMessageHandler(handler, name = "idutGeo")
+        val external = WKExternalHandler(this)
+        externalHandler = external
+        config.userContentController.addScriptMessageHandler(external, name = "idutOpen")
         return config
     }
 
     internal fun attach(view: WKWebView) {
         webView = view
-        view.navigationDelegate = WKWebNavigationDelegate(this)
-        view.UIDelegate = WKWebUIDelegate(this)
+        val nav = WKWebNavigationDelegate(this)
+        navigationDelegate = nav
+        view.navigationDelegate = nav
+        val ui = WKWebUIDelegate(this)
+        uiDelegate = ui
+        view.UIDelegate = ui
         view.allowsBackForwardNavigationGestures = true
         applyUserAgent()
         pendingUrl?.let { url ->
@@ -234,8 +276,7 @@ class IosWebController {
     }
 
     private fun pollCardTarget() {
-        val target = thenUrl ?: return
-        if (thenNavigated) return
+        if (thenUrl == null || thenNavigated) return
         val host = runCatching { NSURL.URLWithString(currentUrl.orEmpty())?.host }.getOrNull()
         if (host != null && host != "card.m.dlut.edu.cn") {
             thenNavigated = true
@@ -243,20 +284,43 @@ class IosWebController {
         }
         if (thenAttempts >= 8) {
             thenNavigated = true
-            load(target)
+            // 没找到带 id/openid 的真实入口时，裸地址只会跳到 errorPage 404。
+            // 留在卡系统首页，让用户自己点页面里的入口，比直接报 404 好。
+            onCardTargetMissing?.invoke()
             return
         }
         thenAttempts += 1
         val match = (thenMatch ?: "").replace("\"", "")
         val script = """
             (function(){
-              try {
-                var a = document.querySelector('a[href*="$match"]');
-                if (a && a.href) return a.href;
-                var html = document.documentElement.innerHTML.replace(/&amp;/g, '&');
-                var m = html.match(/[^"'\s<>]*$match[^"'\s<>]*/);
-                if (m && m[0]) return new URL(m[0], location.href).href;
-              } catch (e) {}
+              function hit(root) {
+                try {
+                  if (!root || !root.querySelectorAll) return "";
+                  var nodes = root.querySelectorAll('a[href], [data-url], [data-href], [onclick]');
+                  for (var i = 0; i < nodes.length; i++) {
+                    var n = nodes[i];
+                    var raw = n.href || n.getAttribute('data-url') || n.getAttribute('data-href') || n.getAttribute('onclick') || '';
+                    if (raw.indexOf('$match') >= 0) {
+                      var m = raw.match(/[^"'\s<>]*$match[^"'\s<>]*/);
+                      if (m && m[0]) return new URL(m[0], location.href).href;
+                    }
+                  }
+                  var html = (root.documentElement || root).innerHTML || '';
+                  html = html.replace(/&amp;/g, '&');
+                  var found = html.match(/[^"'\s<>]*$match[^"'\s<>]*/);
+                  if (found && found[0]) return new URL(found[0], location.href).href;
+                } catch (e) {}
+                return "";
+              }
+              var direct = hit(document);
+              if (direct) return direct;
+              var frames = document.querySelectorAll('iframe');
+              for (var j = 0; j < frames.length; j++) {
+                try {
+                  var nested = hit(frames[j].contentDocument);
+                  if (nested) return nested;
+                } catch (e2) {}
+              }
               return "";
             })();
         """.trimIndent()
@@ -285,6 +349,20 @@ class IosWebController {
         )
     }
 
+    /**
+     * alipays:// / weixin:// / mqq:// 这类自定义 scheme 不能交给 WKWebView，
+     * 否则它会当成未知协议直接吞掉。交给系统打开，失败时告诉页面没装 App。
+     */
+    internal fun openExternal(url: NSURL) {
+        UIApplication.sharedApplication.openURL(
+            url,
+            options = emptyMap<Any?, Any?>(),
+            completionHandler = { ok ->
+                if (!ok) onExternalOpenFailed?.invoke(url.scheme ?: "链接")
+            }
+        )
+    }
+
     /** 把当前页面交给 WebVPN。和 Android 的菜单项一致。 */
     fun openWithWebVpn() {
         val url = currentUrl ?: return
@@ -297,6 +375,10 @@ class IosWebController {
         webView?.stopLoading()
         webView?.navigationDelegate = null
         webView?.UIDelegate = null
+        navigationDelegate = null
+        uiDelegate = null
+        geoHandler = null
+        externalHandler = null
     }
 
     companion object {
@@ -366,6 +448,91 @@ class IosWebController {
               } catch (e) {
                 try { navigator.geolocation.getCurrentPosition = fake.getCurrentPosition; } catch (ignore) {}
               }
+              // 校园地图会先查 navigator.permissions；默认返回 prompt 时它可能直接不请求定位。
+              try {
+                var originalQuery = navigator.permissions.query.bind(navigator.permissions);
+                navigator.permissions.query = function (desc) {
+                  if (desc && desc.name === 'geolocation') {
+                    return Promise.resolve({ state: 'granted', onchange: null });
+                  }
+                  return originalQuery(desc);
+                };
+              } catch (e2) {}
+            })();
+        """.trimIndent()
+
+        private val EXTERNAL_LINK_SCRIPT = """
+            (function () {
+              if (window.__idutExternalHooked) { return; }
+              window.__idutExternalHooked = true;
+              document.addEventListener('click', function (event) {
+                var node = event.target;
+                while (node && node.tagName !== 'A') { node = node.parentElement; }
+                if (!node) { return; }
+                var href = node.href || '';
+                if (!/^(alipays|alipay|weixin|wechat|mqq):/i.test(href)) { return; }
+                event.preventDefault();
+                event.stopPropagation();
+                try { window.webkit.messageHandlers.idutOpen.postMessage(href); } catch (e) {}
+              }, true);
+            })();
+        """.trimIndent()
+
+        private val SPORTS_REWRITE_SCRIPT = """
+            (function () {
+              if (window.__idutSportsRewrite) { return; }
+              window.__idutSportsRewrite = true;
+
+              function vpnBase() {
+                var m = (location.pathname || '').match(/^\/([^\/]+)\/([^\/]+)\//);
+                if (!m) { return null; }
+                if (!/^(https?|https?-[0-9]+)$/.test(m[1])) { return null; }
+                return location.origin + '/' + m[1] + '/' + m[2];
+              }
+
+              function rewrite(value) {
+                if (typeof value !== 'string') { return value; }
+                var base = vpnBase();
+                if (!base) { return value; }
+                var m = value.match(/^https?:\/\/202\.118\.65\.138:8081(\/.*)?$/i);
+                if (!m) { return value; }
+                return base + (m[1] || '/');
+              }
+
+              try {
+                var originalOpen = XMLHttpRequest.prototype.open;
+                XMLHttpRequest.prototype.open = function (method, url) {
+                  var args = Array.prototype.slice.call(arguments);
+                  args[1] = rewrite(url);
+                  return originalOpen.apply(this, args);
+                };
+              } catch (e) {}
+
+              try {
+                var originalFetch = window.fetch;
+                if (originalFetch) {
+                  window.fetch = function (input, init) {
+                    try {
+                      if (typeof input === 'string') {
+                        input = rewrite(input);
+                      } else if (input && input.url) {
+                        var next = rewrite(input.url);
+                        if (next !== input.url) { input = new Request(next, input); }
+                      }
+                    } catch (ignore) {}
+                    return originalFetch.call(this, input, init);
+                  };
+                }
+              } catch (e2) {}
+
+              try {
+                var originalBeacon = navigator.sendBeacon;
+                if (originalBeacon) {
+                  navigator.sendBeacon = function (url, data) {
+                    return originalBeacon.call(navigator, rewrite(url), data);
+                  };
+                }
+              } catch (e3) {}
             })();
         """.trimIndent()
     }
@@ -379,6 +546,34 @@ private class WKWebNavigationDelegate(
     @ObjCSignatureOverride
     override fun webView(webView: WKWebView, didStartProvisionalNavigation: WKNavigation?) {
         controller.pageStarted(webView.URL?.absoluteString)
+    }
+
+    /**
+     * WKWebView 默认不会处理 alipays:// / weixin:// 这类自定义 scheme，
+     * 支付按钮点下去没有任何反应。这里统一拦截并交给系统 App。
+     */
+    @ObjCSignatureOverride
+    override fun webView(
+        webView: WKWebView,
+        decidePolicyForNavigationAction: WKNavigationAction,
+        decisionHandler: (WKNavigationActionPolicy) -> Unit
+    ) {
+        val url = decidePolicyForNavigationAction.request.URL
+        val scheme = url?.scheme?.lowercase()
+        val keepInside = scheme == null ||
+            scheme == "http" ||
+            scheme == "https" ||
+            scheme == "about" ||
+            scheme == "file" ||
+            scheme == "data" ||
+            scheme == "javascript" ||
+            scheme == "blob"
+        if (keepInside) {
+            decisionHandler(WKNavigationActionPolicy.WKNavigationActionPolicyAllow)
+            return
+        }
+        decisionHandler(WKNavigationActionPolicy.WKNavigationActionPolicyCancel)
+        if (url != null) controller.openExternal(url)
     }
 
     @ObjCSignatureOverride
@@ -416,6 +611,35 @@ private class WKWebUIDelegate(
     private val controller: IosWebController
 ) : NSObject(), WKUIDelegateProtocol {
     // WKWebView 的定位由页面里的 navigator.geolocation 桥接管，不需要在这里弹系统框。
+
+    /** target="_blank" / window.open 的链接直接在当前 WebView 打开，否则支付页会点了没反应。 */
+    @ObjCSignatureOverride
+    override fun webView(
+        webView: WKWebView,
+        createWebViewWithConfiguration: WKWebViewConfiguration,
+        forNavigationAction: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ): WKWebView? {
+        if (forNavigationAction.targetFrame == null) {
+            webView.loadRequest(forNavigationAction.request)
+        }
+        return null
+    }
+}
+
+private class WKExternalHandler(
+    private val controller: IosWebController
+) : NSObject(), WKScriptMessageHandlerProtocol {
+
+    override fun userContentController(
+        userContentController: WKUserContentController,
+        didReceiveScriptMessage: WKScriptMessage
+    ) {
+        if (didReceiveScriptMessage.name != "idutOpen") return
+        val raw = didReceiveScriptMessage.body as? String ?: return
+        val url = NSURL.URLWithString(raw) ?: return
+        controller.openExternal(url)
+    }
 }
 
 private class WKGeoHandler(
