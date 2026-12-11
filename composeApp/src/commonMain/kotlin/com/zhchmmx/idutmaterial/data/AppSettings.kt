@@ -48,13 +48,15 @@ object AppSettings {
         return _campusFlow
     }
 
-    /** 切换校区后清掉上一次的网络状态缓存，避免把另一个校区的数据当成自己的。 */
+    /**
+     * 切换校区。各校区的网络状态缓存本来就分开存（status_main / status_panjin），
+     * 所以这里不再清缓存——否则切一次就把主校区的历史记录抹掉，
+     * Dr.COM 偶发返回 0 时就没有可回退的非零记录了。
+     */
     fun setCampus(context: Context, campus: Campus) {
-        val changed = campus(context) != campus
         prefs(context).edit().putString(KEY_CAMPUS, campus.id).apply()
         campusLoaded = true
         _campusFlow.value = campus
-        if (changed) NetworkRepository.clearCache(context)
     }
 
     fun isCourseReminderEnabled(context: Context): Boolean =

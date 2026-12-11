@@ -80,26 +80,20 @@ object NetworkRepository {
 
     fun cached(context: Context, expectedCampus: Campus = AppSettings.campus(context)): Status? {
         val raw = context.getSharedPreferences(PREFS, 0)
-            .getString(KEY_CACHE, null) ?: return null
+            .getString(cacheKey(expectedCampus), null) ?: return null
         return runCatching {
             val json = JSONObject(raw)
-            val cachedCampus = json.optString("campus", Campus.MAIN.id).ifBlank { Campus.MAIN.id }
+            val cachedCampus = json.optString("campus", expectedCampus.id).ifBlank { expectedCampus.id }
             if (cachedCampus != expectedCampus.id) return null
             Status(
-                usedBytes = json.getLong("used"),
-                feeUnits = if (json.has("fee") && !json.isNull("fee")) json.getInt("fee") else null,
+                usedBytes = json.numberOrNull("used")?.toLong() ?: 0L,
+                feeUnits = json.numberOrNull("fee")?.toInt(),
                 ip = json.optString("ip").takeIf { it.isNotBlank() },
-                onlineSeconds = if (json.has("online") && !json.isNull("online")) {
-                    json.getLong("online")
-                } else null,
-                updatedAt = json.getLong("updated"),
+                onlineSeconds = json.numberOrNull("online")?.toLong(),
+                updatedAt = json.numberOrNull("updated")?.toLong() ?: 0L,
                 source = json.optString("source", "cache").ifBlank { "cache" },
-                totalBytes = if (json.has("total") && !json.isNull("total")) {
-                    json.getLong("total")
-                } else TOTAL_BYTES,
-                remainingBytesOverride = if (json.has("remainingOverride") && !json.isNull("remainingOverride")) {
-                    json.getLong("remainingOverride")
-                } else null,
+                totalBytes = json.numberOrNull("total")?.toLong() ?: TOTAL_BYTES,
+                remainingBytesOverride = json.numberOrNull("remainingOverride")?.toLong(),
                 packageName = json.optString("packageName").takeIf { it.isNotBlank() },
                 periodDesc = json.optString("periodDesc").takeIf { it.isNotBlank() },
                 remainingDays = json.optString("remainingDays").takeIf { it.isNotBlank() },
@@ -108,6 +102,16 @@ object NetworkRepository {
             )
         }.getOrNull()
     }
+
+    /**
+     * 缓存里的数字一律按「有就读、没有就是 null」处理。
+     * 之前用 has() && !isNull() 再 getInt()，遇到 JSON null 会直接抛异常，
+     * 整个缓存读不出来；getLong() 又会把 JSON null 悄悄读成 0，
+     * 主校区的剩余流量因此被钉死成 0。
+     */
+    private fun JSONObject.numberOrNull(key: String): Number? = opt(key) as? Number
+
+    private fun cacheKey(campus: Campus): String = "${KEY_CACHE}_${campus.id}"
 
     /**
      * 直连接口只有在“当前设备确实在校园网链路”时才可信。
@@ -451,33 +455,31 @@ object NetworkRepository {
     fun cache(context: Context, status: Status) {
         val json = JSONObject().apply {
             put("used", status.usedBytes)
-            if (status.feeUnits != null) put("fee", status.feeUnits) else put("fee", JSONObject.NULL)
-            if (status.ip != null) put("ip", status.ip) else put("ip", "")
-            if (status.onlineSeconds != null) put("online", status.onlineSeconds) else put("online", JSONObject.NULL)
+            status.feeUnits?.let { put("fee", it) }
+            status.ip?.let { put("ip", it) }
+            status.onlineSeconds?.let { put("online", it) }
             put("updated", status.updatedAt)
             put("source", status.source)
             put("total", status.totalBytes)
-            if (status.remainingBytesOverride != null) {
-                put("remainingOverride", status.remainingBytesOverride)
-            } else {
-                put("remainingOverride", JSONObject.NULL)
-            }
-            put("packageName", status.packageName.orEmpty())
-            put("periodDesc", status.periodDesc.orEmpty())
-            put("remainingDays", status.remainingDays.orEmpty())
-            put("feeOutYuan", status.feeOutYuan.orEmpty())
+            status.remainingBytesOverride?.let { put("remainingOverride", it) }
+            status.packageName?.let { put("packageName", it) }
+            status.periodDesc?.let { put("periodDesc", it) }
+            status.remainingDays?.let { put("remainingDays", it) }
+            status.feeOutYuan?.let { put("feeOutYuan", it) }
             put("campus", status.campus)
         }
         context.getSharedPreferences(PREFS, 0)
             .edit()
-            .putString(KEY_CACHE, json.toString())
+            .putString(cacheKey(Campus.fromId(status.campus)), json.toString())
             .apply()
     }
 
+    /** 清掉所有校区的缓存（含旧版本遗留的单键）。 */
     fun clearCache(context: Context) {
-        context.getSharedPreferences(PREFS, 0).edit()
-            .remove(KEY_CACHE)
-            .apply()
+        val editor = context.getSharedPreferences(PREFS, 0).edit()
+        Campus.entries.forEach { editor.remove(cacheKey(it)) }
+        editor.remove(KEY_CACHE)
+        editor.apply()
     }
 
     fun timeText(timeMillis: Long): String =

@@ -43,7 +43,7 @@ class JSONObject {
 
     fun has(key: String): Boolean = map.containsKey(key)
 
-    fun isNull(key: String): Boolean = !map.containsKey(key) || map[key] == null || map[key] === NULL
+    fun isNull(key: String): Boolean = !map.containsKey(key) || map[key] is JsonNull
 
     fun getLong(key: String): Long = optLong(key, 0L)
 
