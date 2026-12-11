@@ -72,10 +72,14 @@ actual fun toast(context: PlatformContext, message: String) {
         val padH = 16.0
         val padV = 10.0
         val maxWidth = (ww - 48.0).coerceAtLeast(160.0)
-        val fit = label.sizeThatFits(CGSizeMake(maxWidth - padH * 2, 10_000.0))
-            .useContents { size }
-        val w = (fit.width + padH * 2).coerceAtMost(maxWidth)
-        val h = fit.height + padV * 2
+        // 先把最大行宽定死再 sizeToFit，长文本才会换行；
+        // sizeThatFits 在 Kotlin/Native 的 UIKit 绑定里重载有歧义，这里不用。
+        label.preferredMaxLayoutWidth = maxWidth - padH * 2
+        label.sizeToFit()
+        val textW = label.frame.useContents { size.width }
+        val textH = label.frame.useContents { size.height }
+        val w = (textW + padH * 2).coerceAtMost(maxWidth)
+        val h = textH + padV * 2
         // 贴着底部安全区往上放，避开底部导航栏。
         val y = wh - bottomInset - h - 88.0
         label.setFrame(CGRectMake((ww - w) / 2.0, y, w, h))
