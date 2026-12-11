@@ -61,6 +61,7 @@ import com.zhchmmx.idutmaterial.data.OfficialServiceStore
 import com.zhchmmx.idutmaterial.data.ScheduleRepository
 import com.zhchmmx.idutmaterial.data.UpdateBannerState
 import com.zhchmmx.idutmaterial.data.UpdateManager
+import com.zhchmmx.idutmaterial.data.platformSupportsSilentUpdate
 import com.zhchmmx.idutmaterial.notification.ExamTimeParser
 import com.zhchmmx.idutmaterial.notification.ReminderScheduler
 import com.zhchmmx.idutmaterial.web.AcademicKind
@@ -528,6 +529,8 @@ fun HomeScreen(
 private fun UpdateBannerCard(state: UpdateBannerState) {
     val context = LocalContext.current
     val downloading = state is UpdateBannerState.Downloading
+    // iOS 装不了 APK，也没有应用商店渠道：横幅只做提示，点击带用户去 Release 页。
+    val externalOnly = !platformSupportsSilentUpdate
     val title: String
     val subtitle: String
     val version: String
@@ -537,7 +540,7 @@ private fun UpdateBannerCard(state: UpdateBannerState) {
             version = state.info.version
             notes = state.info.releaseNotes
             title = "My大工有新版本 $version"
-            subtitle = "点击此处下载并更新"
+            subtitle = if (externalOnly) "点击前往 GitHub Release 下载" else "点击此处下载并更新"
         }
         is UpdateBannerState.Downloading -> {
             version = state.version
@@ -563,7 +566,11 @@ private fun UpdateBannerCard(state: UpdateBannerState) {
             .clickable(enabled = !downloading) {
                 when (state) {
                     is UpdateBannerState.Available ->
-                        UpdateManager.download(context, state.info, silent = true)
+                        if (externalOnly) {
+                            UpdateManager.openReleasePage(context, state.info)
+                        } else {
+                            UpdateManager.download(context, state.info, silent = true)
+                        }
                     is UpdateBannerState.Ready -> UpdateManager.installReady(context)
                     else -> Unit
                 }

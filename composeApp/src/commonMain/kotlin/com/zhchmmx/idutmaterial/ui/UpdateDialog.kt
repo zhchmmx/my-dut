@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zhchmmx.idutmaterial.data.UpdateInfo
 import com.zhchmmx.idutmaterial.data.UpdateUiState
+import com.zhchmmx.idutmaterial.data.platformSupportsSilentUpdate
 
 @Composable
 fun UpdateDialog(
@@ -45,7 +46,7 @@ fun UpdateDialog(
             },
             confirmButton = {
                 TextButton(onClick = { onDownload(state.info) }) {
-                    Text("下载并安装")
+                    Text(if (platformSupportsSilentUpdate) "下载并安装" else "前往下载")
                 }
             },
             dismissButton = {

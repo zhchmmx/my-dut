@@ -145,6 +145,19 @@ object UpdateRepository {
         return if (r.code in 200..299) r.body else null
     }
 
+    /**
+     * Release 页面地址。iOS 没有自动安装渠道，只能把用户带到这里，
+     * 由他自己下载未签名 IPA 再签名安装。
+     */
+    fun releasePageUrl(tagName: String?): String {
+        val tag = tagName?.trim().orEmpty()
+        return if (tag.isBlank()) {
+            "https://github.com/$REPO/releases/latest"
+        } else {
+            "https://github.com/$REPO/releases/tag/$tag"
+        }
+    }
+
     fun normalizeVersion(raw: String): String {
         return raw.trim()
             .removePrefix("v")

@@ -1,6 +1,7 @@
 package com.zhchmmx.idutmaterial.data
 
 import com.zhchmmx.idutmaterial.compat.PlatformContext as Context
+import com.zhchmmx.idutmaterial.compat.openExternal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,15 +35,25 @@ sealed class UpdateBannerState {
     data class Ready(val version: String, val notes: String) : UpdateBannerState()
 }
 
-/** 与原版 BuildConfig.VERSION_NAME 对应。KMP 线固定领先主分支一个次版本。 */
+/**
+ * 当前版本号。
+ *
+ * 以前这里是写死的常量，而 CI 打包时只改 build.gradle.kts 里的 versionName，
+ * 结果发 1.9.1 之后 App 仍以为自己是 1.9.0，永远提示「有新版本」。
+ * 现在直接从平台读：Android=PackageManager 的 versionName，
+ * iOS=Info.plist 的 CFBundleShortVersionString，两边都跟着打包参数走。
+ */
 object AppInfo {
-    const val VERSION_NAME = "1.9.0"
+    private const val FALLBACK_VERSION = "1.9.0"
+
+    val VERSION_NAME: String
+        get() = platformVersionName().ifBlank { FALLBACK_VERSION }
 }
 
 /**
  * 更新检查/下载的唯一状态源（原版 UpdateManager）。
- * 下载/安装是平台行为：Android 走镜像下载 + FileProvider 安装，
- * iOS 侧打开释放页（App 更新走 TestFlight/App Store）。
+ * 下载/安装是平台行为：Android 走镜像下载 + FileProvider 安装；
+ * iOS 装不了 APK，也没上应用商店，只能打开 GitHub Release 页让用户自己下载 IPA。
  */
 object UpdateManager {
 
@@ -138,6 +149,14 @@ object UpdateManager {
         }
     }
 
+    /**
+     * 没有自动安装渠道的平台（iOS）：iOS 装不了 APK，也没上应用商店，
+     * 只能把用户带到 GitHub Release 页，由他自己下载未签名 IPA 再签名安装。
+     */
+    fun openReleasePage(context: Context, info: UpdateInfo) {
+        openExternal(context, UpdateRepository.releasePageUrl(info.tagName))
+    }
+
     private fun isDownloading(): Boolean =
         _state.value is UpdateUiState.Downloading ||
             _banner.value is UpdateBannerState.Downloading
@@ -168,8 +187,11 @@ expect fun platformCachedUpdate(context: Context, version: String): Boolean
 /** 已验证外网可达的 WiFi/以太网（校园 WiFi 未登录时不算）。iOS 恒 false。 */
 expect fun platformOnValidatedWifi(context: Context): Boolean
 
-/** 平台是否支持静默下载+点击安装（Android=true，iOS 走 TestFlight/App Store）。 */
+/** 平台是否支持静默下载+点击安装（Android=true，iOS 只能跳 Release 页）。 */
 expect val platformSupportsSilentUpdate: Boolean
+
+/** 当前应用版本号（Android=versionName，iOS=CFBundleShortVersionString）。 */
+expect fun platformVersionName(): String
 
 /** 安装已下载好的该版本安装包；返回 null 表示成功。 */
 expect fun platformInstallCached(context: Context, version: String): String?

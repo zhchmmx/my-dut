@@ -41,6 +41,12 @@ actual fun platformOnValidatedWifi(context: Context): Boolean {
 
 actual val platformSupportsSilentUpdate: Boolean = true
 
+/** 跟打包参数走：CI 会把 build.gradle.kts 的 versionName 改成 tag 里的版本号。 */
+actual fun platformVersionName(): String = runCatching {
+    val context = com.zhchmmx.idut.platform.AndroidContextHolder.appContext
+    context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+}.getOrDefault("")
+
 actual fun platformInstallCached(context: Context, version: String): String? {
     val file = apkFile(context, version)
     if (!file.exists() || !isZip(file)) return "更新包不存在，请重新下载。"

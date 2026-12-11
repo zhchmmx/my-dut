@@ -46,6 +46,7 @@ import com.zhchmmx.idutmaterial.data.OfficialServiceStore
 import com.zhchmmx.idutmaterial.data.SchoolAppRepository
 import com.zhchmmx.idutmaterial.data.SportsPlatform
 import com.zhchmmx.idutmaterial.data.UpdateManager
+import com.zhchmmx.idutmaterial.data.platformSupportsSilentUpdate
 import com.zhchmmx.idutmaterial.ui.theme.AppBackground
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -296,7 +297,14 @@ fun AppRoot(navigator: Navigator, startTab: Int = 0) {
 
     UpdateDialog(
         state = updateState,
-        onDownload = { info -> UpdateManager.download(context, info) },
+        onDownload = { info ->
+            // iOS 没有自动安装渠道：直接带用户去 Release 页，不走下载流程。
+            if (platformSupportsSilentUpdate) {
+                UpdateManager.download(context, info)
+            } else {
+                UpdateManager.openReleasePage(context, info)
+            }
+        },
         onDismiss = UpdateManager::dismiss
     )
 }
