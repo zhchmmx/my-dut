@@ -94,7 +94,8 @@ fun HomeScreen(
     val networkModule = ModuleCatalog.byId("network")
     val examModule = ModuleCatalog.byId("exam")
 
-    var shortcutIds by remember { mutableStateOf(HomeShortcutStore.load(context)) }
+    // 默认入口是启动后异步补进来的，refreshKey 变了要重新读一次本地列表。
+    var shortcutIds by remember(refreshKey) { mutableStateOf(HomeShortcutStore.load(context)) }
     val allModules = remember(refreshKey) {
         ModuleCatalog.modules + OfficialServiceStore.load(context)
     }

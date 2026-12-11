@@ -44,6 +44,7 @@ import com.zhchmmx.idutmaterial.data.SportsProbeState
 import com.zhchmmx.idutmaterial.data.SportsRepository
 import com.zhchmmx.idutmaterial.data.SportsSessionScript
 import com.zhchmmx.idutmaterial.data.SportsSessionStore
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -77,9 +78,13 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
     var status by remember { mutableStateOf("正在打开体育平台…") }
     var ready by remember { mutableStateOf(false) }
     var targetRequested by remember { mutableStateOf(false) }
+    var targetLoaded by remember { mutableStateOf(false) }
+    var targetReloads by remember { mutableStateOf(0) }
+    var idleChecks by remember { mutableStateOf(0) }
     var sessionAccepted by remember { mutableStateOf(false) }
     var captureAttempts by remember { mutableStateOf(0) }
     var usedDirectFallback by remember { mutableStateOf(false) }
+    val pollJob = remember { mutableStateOf<Job?>(null) }
 
     var target by remember(route.path) {
         mutableStateOf(SportsPlatform.webVpnUrl(route.path))
@@ -95,6 +100,42 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
             if (delayMs > 0) delay(delayMs)
             status = "正在打开体育平台…"
             controller.load(target)
+        }
+    }
+
+    /**
+     * 页面没停在体育平台时的轮询，和 Android 的 scheduleTargetCheck 一套思路：
+     * 先等页面自己跳完（网关/CAS 的中间页会停好几秒），连续多轮还不动才重新请求
+     * 一次入口，最多两次，之后停手让用户手动刷新。
+     *
+     * 之前这里每次 onPageFinished 都无条件重载入口，页面只要没落在 /mobilenew
+     * 就每 1.2 秒刷一次，永远打不开。
+     */
+    fun scheduleTargetCheck() {
+        if (targetLoaded || sessionAccepted) return
+        pollJob.value?.cancel()
+        pollJob.value = scope.launch {
+            while (true) {
+                delay(1_500L)
+                if (targetLoaded || sessionAccepted) return@launch
+                val current = controller.currentUrl.orEmpty()
+                if (isSportsPlatformPage(current)) return@launch
+                if (isSportsLoginPage(current) || controller.loading) {
+                    idleChecks = 0
+                    continue
+                }
+                idleChecks += 1
+                if (idleChecks < 8) continue
+                idleChecks = 0
+                if (targetReloads >= 2) {
+                    status = "页面没有停在体育平台，点右上角刷新重试"
+                    return@launch
+                }
+                targetReloads += 1
+                targetRequested = false
+                loadTarget()
+                return@launch
+            }
         }
     }
 
@@ -114,24 +155,24 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
         direct = resolved.takeIf { !SportsPlatform.isWebVpn(it) }
             ?: SportsPlatform.directUrl(route.path)
         ready = true
+        targetLoaded = false
+        targetReloads = 0
+        idleChecks = 0
         controller.load(target)
         targetRequested = true
     }
     DisposableEffect(controller) {
-        onDispose { controller.release() }
+        onDispose {
+            pollJob.value?.cancel()
+            controller.release()
+        }
     }
 
     controller.onPageFinished = { url ->
         when {
-            isSportsLoginPage(url) -> {
-                status = "请完成统一身份认证登录"
-                // 登录完成后平台通常会自动跳回目标页；如果没有，1.5 秒后补一次。
-                if (!sessionAccepted) {
-                    targetRequested = false
-                    loadTarget(1_500L)
-                }
-            }
             isSportsPlatformPage(url) -> {
+                targetLoaded = true
+                idleChecks = 0
                 status = "正在读取平台登录态…"
                 captureSession(controller, context, scope, captureAttempts, sessionAccepted, route, onBack) {
                     sessionAccepted = true
@@ -139,12 +180,14 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
                 }
                 captureAttempts += 1
             }
-            url.startsWith(SportsPlatform.WEBVPN_ORIGIN) && !isSportsLoginPage(url) -> {
+            isSportsLoginPage(url) -> {
+                status = "请完成统一身份认证登录"
+                idleChecks = 0
+                scheduleTargetCheck()
+            }
+            else -> {
                 status = "正在进入体育平台…"
-                if (!sessionAccepted) {
-                    targetRequested = false
-                    loadTarget(1_200L)
-                }
+                scheduleTargetCheck()
             }
         }
     }
@@ -189,7 +232,11 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
                             leadingIcon = { Icon(Icons.Outlined.OpenInNew, contentDescription = null) },
                             onClick = {
                                 menuOpen = false
+                                // 手动操作不受自动重载次数限制。
                                 targetRequested = false
+                                targetLoaded = false
+                                targetReloads = 0
+                                idleChecks = 0
                                 loadTarget()
                             }
                         )

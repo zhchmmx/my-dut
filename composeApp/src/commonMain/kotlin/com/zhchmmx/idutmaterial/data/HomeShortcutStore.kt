@@ -32,6 +32,19 @@ object HomeShortcutStore {
             .apply()
     }
 
+    /**
+     * 把新入口补进首页常用服务：已经在列表里的不动，用户自己排的顺序也不动。
+     * 默认补进来的原版服务入口（智慧学工 / 智慧图书馆 / 办事大厅）走这里。
+     */
+    fun append(context: Context, ids: List<String>) {
+        val missing = ids.filter { it.isNotBlank() }.distinct()
+        if (missing.isEmpty()) return
+        val current = load(context)
+        val next = current + missing.filterNot { it in current }
+        if (next.size == current.size) return
+        save(context, next)
+    }
+
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, 0)
 }

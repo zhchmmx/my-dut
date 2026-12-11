@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.zhchmmx.idut.platform.CookieBridge
+import com.zhchmmx.idutmaterial.compat.CrashRecordDialog
 import com.zhchmmx.idutmaterial.compat.LocalContext
 import com.zhchmmx.idutmaterial.compat.refreshIosNotificationStatus
 import com.zhchmmx.idutmaterial.compat.requestNotificationPermission
@@ -141,6 +142,7 @@ fun IosRoot() {
     Box(Modifier.fillMaxSize()) {
         IosRootContent()
         IosDebugButton()
+        CrashRecordDialog()
     }
 }
 

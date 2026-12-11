@@ -39,6 +39,7 @@ import platform.UIKit.UIViewController
 import platform.UIKit.UIWindow
 import platform.UIKit.UIWindowScene
 import platform.UIKit.UIColor
+import platform.UIKit.UIFont
 import platform.UIKit.NSTextAlignmentCenter
 import platform.UserNotifications.UNAuthorizationStatusAuthorized
 import platform.UserNotifications.UNAuthorizationStatusEphemeral
@@ -52,25 +53,34 @@ import kotlin.coroutines.resume
 actual fun toast(context: PlatformContext, message: String) {
     dispatch_async(dispatch_get_main_queue()) {
         val window = keyWindow() ?: return@dispatch_async
+        val ww = window.bounds.useContents { size.width }
+        val wh = window.bounds.useContents { size.height }
+        val bottomInset = window.safeAreaInsets.useContents { bottom }
         val label = UILabel(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)).apply {
             text = message
             textColor = UIColor.whiteColor
-            backgroundColor = UIColor.colorWithWhite(0.0, 0.72)
+            backgroundColor = UIColor.colorWithWhite(0.0, 0.78)
             textAlignment = NSTextAlignmentCenter
             numberOfLines = 0
+            font = UIFont.systemFontOfSize(15.0)
             layer.cornerRadius = 14.0
             clipsToBounds = true
-            translatesAutoresizingMaskIntoConstraints = false
-            val pad = 12.0
-            sizeToFit()
-            val w = frame.useContents { size.width } + pad * 2
-            val h = frame.useContents { size.height } + pad
-            val ww = window.bounds.useContents { size.width }
-            val wh = window.bounds.useContents { size.height }
-            setFrame(CGRectMake((ww - w) / 2, wh * 0.82, w, h))
+            userInteractionEnabled = false
+            // 不能设 translatesAutoresizingMaskIntoConstraints = false：
+            // 那样 setFrame 会被 Auto Layout 忽略，label 直接被顶到屏幕最上方。
         }
+        val padH = 16.0
+        val padV = 10.0
+        val maxWidth = (ww - 48.0).coerceAtLeast(160.0)
+        val fit = label.sizeThatFits(CGSizeMake(maxWidth - padH * 2, 10_000.0))
+            .useContents { size }
+        val w = (fit.width + padH * 2).coerceAtMost(maxWidth)
+        val h = fit.height + padV * 2
+        // 贴着底部安全区往上放，避开底部导航栏。
+        val y = wh - bottomInset - h - 88.0
+        label.setFrame(CGRectMake((ww - w) / 2.0, y, w, h))
         window.addSubview(label)
-        NSTimer.scheduledTimerWithTimeInterval(1.6, false) { label.removeFromSuperview() }
+        NSTimer.scheduledTimerWithTimeInterval(1.8, false) { label.removeFromSuperview() }
     }
 }
 

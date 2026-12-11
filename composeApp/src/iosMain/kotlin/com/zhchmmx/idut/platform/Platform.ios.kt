@@ -1,6 +1,7 @@
 package com.zhchmmx.idut.platform
 
 import com.zhchmmx.idut.util.nowMillis
+import com.zhchmmx.idutmaterial.compat.PlatformLock
 import com.zhchmmx.idutmaterial.compat.WebHost
 import com.zhchmmx.idut.util.urlHost
 import kotlinx.cinterop.CPointerVarOf
@@ -74,6 +75,23 @@ actual object CookieBridge {
     private val mirror = mutableListOf<Mirrored>()
     private var pending = 0
 
+    /**
+     * mirror 和 pending 会被 Ktor 的后台线程（读 Cookie / 写 Cookie 回调）和主线程
+     * （syncFromPlatform / clearAll）同时访问。裸 ArrayList 在迭代过程中被别处改写，
+     * 迭代器的 modCount 校验会抛并发修改异常；Kotlin/Native 上后台队列没人接这个
+     * 异常就直接 abort，表现为登录成功后、加载服务列表时随机闪退。
+     */
+    private val lock = PlatformLock()
+
+    private inline fun <T> locked(block: () -> T): T {
+        lock.lock()
+        return try {
+            block()
+        } finally {
+            lock.unlock()
+        }
+    }
+
     private fun store() = WKWebsiteDataStore.defaultDataStore().httpCookieStore
 
     /**
@@ -104,11 +122,11 @@ actual object CookieBridge {
         if (cookies.isEmpty()) return
         // 先把 pending 记上，再切主线程；否则从后台线程调用时，flush()
         // 会在主线程任务真正执行前看到 pending == 0，提前放行登录态注入。
-        pending += cookies.size
+        locked { pending += cookies.size }
         runOnMain {
             val target = store()
             for (cookie in cookies) {
-                target.setCookie(cookie) { pending -= 1 }
+                target.setCookie(cookie) { locked { pending -= 1 } }
             }
         }
     }
@@ -119,8 +137,11 @@ actual object CookieBridge {
         val path = url.substringAfter("://", url).substringAfter('/', "").let { "/$it" }
             .substringBefore('?')
         val now = nowMillis()
-        val matched = mirror.filter { c ->
-            c.expiresAt > now && matchesDomain(host, c) && path.startsWith(c.path)
+        // 在锁里取一份快照，字符串拼接放到锁外，避免长时间占着锁。
+        val matched = locked {
+            mirror.filter { c ->
+                c.expiresAt > now && matchesDomain(host, c) && path.startsWith(c.path)
+            }
         }
         if (matched.isEmpty()) return null
         return matched.joinToString("; ") { "${it.name}=${it.value}" }
@@ -150,18 +171,22 @@ actual object CookieBridge {
         val path = attrs["path"]?.takeIf { it.isNotBlank() } ?: "/"
         val maxAge = attrs["max-age"]?.toLongOrNull()
 
-        if (maxAge != null && maxAge <= 0) {
-            val normalized = domain.removePrefix(".")
-            mirror.removeAll { c ->
-                c.name == name &&
-                    (c.domain.removePrefix(".") == normalized || c.domain == host) &&
-                    c.path == path
+        // 解析在锁外做完，真正动 mirror 的部分整段加锁：
+        // removeAll 本身就是「边迭代边删」，和 getCookie 的 filter 撞上必崩。
+        locked {
+            if (maxAge != null && maxAge <= 0) {
+                val normalized = domain.removePrefix(".")
+                mirror.removeAll { c ->
+                    c.name == name &&
+                        (c.domain.removePrefix(".") == normalized || c.domain == host) &&
+                        c.path == path
+                }
+                return@locked
             }
-            return
+            val expiresAt = nowMillis() + (maxAge ?: 1_209_600L) * 1000L
+            mirror.removeAll { it.name == name && it.domain == domain && it.path == path }
+            mirror.add(Mirrored(name, value, domain, hostOnly, path, expiresAt))
         }
-        val expiresAt = nowMillis() + (maxAge ?: 1_209_600L) * 1000L
-        mirror.removeAll { it.name == name && it.domain == domain && it.path == path }
-        mirror.add(Mirrored(name, value, domain, hostOnly, path, expiresAt))
     }
 
     actual fun flushAsync() {
@@ -172,12 +197,12 @@ actual object CookieBridge {
         // WKHTTPCookieStore 的写入是异步回调；给一个上限，避免 WebKit
         // 偶发不回调时把打开网页的协程永久卡住。
         val deadline = nowMillis() + 3_000L
-        while (pending > 0 && nowMillis() < deadline) delay(20)
+        while (locked { pending } > 0 && nowMillis() < deadline) delay(20)
     }
 
     actual suspend fun clearAll() {
         withContext(Dispatchers.Main) {
-            mirror.clear()
+            locked { mirror.clear() }
             val cookies = suspendCancellableCoroutine { cont ->
                 store().getAllCookies { list ->
                     cont.resume(list.orEmpty())
@@ -185,10 +210,10 @@ actual object CookieBridge {
             }
             for (item in cookies) {
                 val cookie = item as? NSHTTPCookie ?: continue
-                pending += 1
-                store().deleteCookie(cookie) { pending -= 1 }
+                locked { pending += 1 }
+                store().deleteCookie(cookie) { locked { pending -= 1 } }
             }
-            while (pending > 0) delay(20)
+            while (locked { pending } > 0) delay(20)
         }
     }
 
@@ -216,8 +241,10 @@ actual object CookieBridge {
                     )
                 )
             }
-            mirror.clear()
-            mirror.addAll(rebuilt)
+            locked {
+                mirror.clear()
+                mirror.addAll(rebuilt)
+            }
         }
     }
 }
