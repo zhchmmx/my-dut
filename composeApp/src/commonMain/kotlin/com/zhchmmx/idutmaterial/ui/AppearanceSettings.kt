@@ -23,12 +23,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhchmmx.idutmaterial.data.AccentColor
+import com.zhchmmx.idutmaterial.data.AppSettings
 import com.zhchmmx.idutmaterial.data.Appearance
 import com.zhchmmx.idutmaterial.data.AppearanceStore
 import com.zhchmmx.idutmaterial.data.BackgroundImageStore
@@ -60,6 +63,9 @@ import kotlinx.coroutines.withContext
 fun AppearanceSettings(context: Context) {
     // 订阅全局状态，改完立即刷新
     val current = AppearanceStore.state(context).value
+    val optimizedIcons by remember(context) {
+        AppSettings.optimizedIconsFlow(context)
+    }.collectAsState()
 
     var saving by remember { mutableStateOf(false) }
     var editorOpen by remember { mutableStateOf(false) }
@@ -247,6 +253,23 @@ fun AppearanceSettings(context: Context) {
                         )
                     }
                 }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("使用优化图标", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "仅部分服务有优化图标",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = optimizedIcons,
+                    onCheckedChange = { AppSettings.setOptimizedIconsEnabled(context, it) }
+                )
             }
 
             TextButton(

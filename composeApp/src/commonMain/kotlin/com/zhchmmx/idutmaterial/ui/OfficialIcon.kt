@@ -66,7 +66,7 @@ fun RemoteServiceIcon(
 
 /**
  * 带圆形底的服务图标。原版服务（学校接口下发的图标）直接铺满整个大圆，
- * 不再套一个小圆；自建模块仍是半尺寸的 Material 图标。
+ * 不再套一个小圆；自建模块和开了优化图标的服务仍是半尺寸的 Material 图标。
  */
 @Composable
 fun ModuleIconBadge(
@@ -74,7 +74,8 @@ fun ModuleIconBadge(
     containerSize: Dp,
     modifier: Modifier = Modifier
 ) {
-    val fills = module.isOfficial && !module.iconUrl.isNullOrBlank()
+    val optimized = rememberOptimizedIcon(module.name)
+    val fills = optimized == null && module.isOfficial && !module.iconUrl.isNullOrBlank()
     Box(
         modifier = modifier
             .size(containerSize)
@@ -82,14 +83,23 @@ fun ModuleIconBadge(
             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
         contentAlignment = Alignment.Center
     ) {
-        RemoteServiceIcon(
-            iconUrl = module.iconUrl,
-            fallback = module.icon,
-            size = if (fills) containerSize else containerSize * 0.5f,
-            fallbackSize = containerSize * 0.5f,
-            tint = MaterialTheme.colorScheme.primary,
-            contentDescription = module.name
-        )
+        if (optimized != null) {
+            Icon(
+                imageVector = optimized,
+                contentDescription = module.name,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(containerSize * 0.5f)
+            )
+        } else {
+            RemoteServiceIcon(
+                iconUrl = module.iconUrl,
+                fallback = module.icon,
+                size = if (fills) containerSize else containerSize * 0.5f,
+                fallbackSize = containerSize * 0.5f,
+                tint = MaterialTheme.colorScheme.primary,
+                contentDescription = module.name
+            )
+        }
     }
 }
 
@@ -100,14 +110,24 @@ fun ModuleIcon(
     tint: Color = MaterialTheme.colorScheme.primary,
     modifier: Modifier = Modifier
 ) {
-    RemoteServiceIcon(
-        iconUrl = module.iconUrl,
-        fallback = module.icon,
-        size = size,
-        tint = tint,
-        contentDescription = module.name,
-        modifier = modifier
-    )
+    val optimized = rememberOptimizedIcon(module.name)
+    if (optimized != null) {
+        Icon(
+            imageVector = optimized,
+            contentDescription = module.name,
+            tint = tint,
+            modifier = modifier.size(size)
+        )
+    } else {
+        RemoteServiceIcon(
+            iconUrl = module.iconUrl,
+            fallback = module.icon,
+            size = size,
+            tint = tint,
+            contentDescription = module.name,
+            modifier = modifier
+        )
+    }
 }
 
 private suspend fun loadIcon(url: String): ImageBitmap? = withContext(Dispatchers.Default) {

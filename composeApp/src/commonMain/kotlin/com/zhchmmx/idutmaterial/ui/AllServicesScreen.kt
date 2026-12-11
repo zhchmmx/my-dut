@@ -324,6 +324,7 @@ private fun OfficialServiceRow(
     onRemove: () -> Unit
 ) {
     val hasUrl = entry.url.startsWith("http")
+    val optimized = rememberOptimizedIcon(entry.name)
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
@@ -342,13 +343,22 @@ private fun OfficialServiceRow(
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
-                RemoteServiceIcon(
-                    iconUrl = entry.icon,
-                    fallback = serviceIcon(entry),
-                    size = if (entry.icon.isNullOrBlank()) 20.dp else 40.dp,
-                    fallbackSize = 20.dp,
-                    contentDescription = entry.name
-                )
+                if (optimized != null) {
+                    Icon(
+                        imageVector = optimized,
+                        contentDescription = entry.name,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                } else {
+                    RemoteServiceIcon(
+                        iconUrl = entry.icon,
+                        fallback = serviceIcon(entry),
+                        size = if (entry.icon.isNullOrBlank()) 20.dp else 40.dp,
+                        fallbackSize = 20.dp,
+                        contentDescription = entry.name
+                    )
+                }
             }
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {

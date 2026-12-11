@@ -28,6 +28,7 @@ object AppSettings {
     private const val KEY_MESSAGE_NOTIFY = "message_notify"
     private const val KEY_MESSAGE_BACKGROUND = "message_background"
     private const val KEY_CAMPUS_RUN_MONITORING = "campus_run_monitoring"
+    private const val KEY_OPTIMIZED_ICONS = "optimized_icons"
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, 0)
@@ -96,4 +97,30 @@ object AppSettings {
 
     fun anyReminderEnabled(context: Context): Boolean =
         isCourseReminderEnabled(context) || isExamReminderEnabled(context)
+
+    private val _optimizedIconsFlow = MutableStateFlow(true)
+    private var optimizedIconsLoaded = false
+
+    /**
+     * 学校服务统一用项目图标库里的图标，风格和自建模块一致。
+     * 默认开启；关掉就回到学校下发的原版图标。
+     */
+    fun isOptimizedIconsEnabled(context: Context): Boolean {
+        if (!optimizedIconsLoaded) {
+            _optimizedIconsFlow.value = prefs(context).getBoolean(KEY_OPTIMIZED_ICONS, true)
+            optimizedIconsLoaded = true
+        }
+        return _optimizedIconsFlow.value
+    }
+
+    fun optimizedIconsFlow(context: Context): StateFlow<Boolean> {
+        isOptimizedIconsEnabled(context)
+        return _optimizedIconsFlow
+    }
+
+    fun setOptimizedIconsEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_OPTIMIZED_ICONS, enabled).apply()
+        optimizedIconsLoaded = true
+        _optimizedIconsFlow.value = enabled
+    }
 }
