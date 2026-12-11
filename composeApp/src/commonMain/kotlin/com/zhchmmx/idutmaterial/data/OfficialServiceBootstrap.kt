@@ -4,8 +4,11 @@ import com.zhchmmx.idutmaterial.compat.PlatformContext
 import com.zhchmmx.idutmaterial.compat.getSharedPreferences
 
 /**
- * 自建“智慧学工 / 图书借阅 / 活动报名 / 智慧图书馆 / 办事大厅”五个入口已经删掉，
- * 改成学校“全部服务”里的同名原版入口。
+ * 默认入口：把 [DEFAULT_OFFICIAL_SERVICES] 里的学校原版服务补进服务列表和首页常用服务。
+ *
+ * 早期版本里「智慧学工 / 图书借阅 / 活动报名 / 智慧图书馆 / 办事大厅」是自建入口，
+ * 现在连同「成绩查询 / 大工教务」一起改成学校「全部服务」里的同名原版入口，
+ * 自建模块已经删掉。
  *
  * 只在第一次拿到学校服务列表时自动补一次；用户之后手动删掉，不再反复加回来。
  * Android 和 iOS 共用这一份逻辑，避免两端各写一套默认入口。
@@ -13,16 +16,9 @@ import com.zhchmmx.idutmaterial.compat.getSharedPreferences
 object OfficialServiceBootstrap {
 
     private const val PREFS = "official_service_bootstrap"
-    private const val KEY_DONE = "done_v1"
-    private const val KEY_HOME_DONE = "home_done_v1"
-
-    private val targets = listOf(
-        "智慧学工",
-        "图书借阅",
-        "活动报名",
-        "智慧图书馆",
-        "办事大厅"
-    )
+    // v2：新增了成绩查询和大工教务两个默认入口，老用户也要补一次。
+    private const val KEY_DONE = "done_v2"
+    private const val KEY_HOME_DONE = "home_done_v2"
 
     /** 启动时先用本地缓存补，不阻塞首屏；缓存里没有就等“全部服务”拉取成功后再补。 */
     fun seedFromCache(context: PlatformContext): Int =
@@ -42,14 +38,8 @@ object OfficialServiceBootstrap {
         if (entries.isNotEmpty()) {
             val prefs = context.getSharedPreferences(PREFS, 0)
             if (!prefs.getBoolean(KEY_DONE, false)) {
-                for (target in targets) {
-                    val entry = entries.firstOrNull { candidate ->
-                        candidate.url.trim().startsWith("http") &&
-                            normalize(candidate.name) == normalize(target)
-                    } ?: entries.firstOrNull { candidate ->
-                        candidate.url.trim().startsWith("http") &&
-                            normalize(candidate.name).contains(normalize(target))
-                    } ?: continue
+                for (service in DEFAULT_OFFICIAL_SERVICES) {
+                    val entry = service.pickEntry(entries) ?: continue
                     if (OfficialServiceStore.add(context, entry)) added += 1
                 }
                 // 只要服务端真的返回过完整列表，就认为默认入口已经处理过。
@@ -70,24 +60,21 @@ object OfficialServiceBootstrap {
     fun seedHomeShortcuts(context: PlatformContext): Int {
         val prefs = context.getSharedPreferences(PREFS, 0)
         if (prefs.getBoolean(KEY_HOME_DONE, false)) return 0
-        val ids = OfficialServiceStore.load(context)
-            .filter { module ->
-                val name = normalize(module.name)
-                targets.any { target ->
-                    val wanted = normalize(target)
-                    name == wanted || name.contains(wanted)
-                }
-            }
-            .map { it.id }
-        if (ids.isEmpty()) return 0
-        HomeShortcutStore.append(context, ids)
-        prefs.edit().putBoolean(KEY_HOME_DONE, true).apply()
-        return 1
-    }
+        val modules = OfficialServiceStore.load(context)
+        val matched = DEFAULT_OFFICIAL_SERVICES.mapNotNull { service ->
+            modules.firstOrNull { service.matches(it.name) }?.let { service to it }
+        }
+        if (matched.isEmpty()) return 0
 
-    private fun normalize(value: String): String =
-        value.replace(" ", "")
-            .replace("（", "(")
-            .replace("）", ")")
-            .trim()
+        // 自建模块已经删掉，首页里的旧 id 换成对应的原版入口；没匹配上的旧 id 先留着不动。
+        val replacements = matched.mapNotNull { (service, module) ->
+            service.legacyId?.let { legacy -> legacy to module.id }
+        }.toMap()
+        val current = HomeShortcutStore.load(context)
+        val pruned = current.filterNot { it in replacements.keys }
+        val next = pruned + matched.map { it.second.id }.filterNot { it in pruned }
+        if (next != current) HomeShortcutStore.save(context, next)
+        prefs.edit().putBoolean(KEY_HOME_DONE, true).apply()
+        return if (next != current) 1 else 0
+    }
 }

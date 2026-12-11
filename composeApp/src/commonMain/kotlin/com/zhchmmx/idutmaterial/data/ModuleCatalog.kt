@@ -1,14 +1,12 @@
 package com.zhchmmx.idutmaterial.data
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.DirectionsRun
 import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -96,15 +94,6 @@ object ModuleCatalog {
             desktopMode = true
         ),
         CampusModule(
-            id = "score",
-            name = "成绩查询",
-            description = "历年成绩、学分与绩点",
-            url = GRADE_URL,
-            category = ModuleCategory.STUDY,
-            icon = Icons.Outlined.Assessment,
-            desktopMode = true
-        ),
-        CampusModule(
             id = "exam",
             name = "考试安排",
             description = "期末考试时间、考场与座位",
@@ -112,15 +101,6 @@ object ModuleCatalog {
             category = ModuleCategory.STUDY,
             icon = Icons.Outlined.EventNote,
             desktopMode = true
-        ),
-        CampusModule(
-            id = "jxgl",
-            name = "大工教务",
-            description = "教务系统移动版，课表成绩考试兜底入口",
-            url = JXGL_MOBILE,
-            category = ModuleCategory.STUDY,
-            icon = Icons.Outlined.School,
-            note = "网页"
         ),
         CampusModule(
             id = "physique",
@@ -176,7 +156,7 @@ object ModuleCatalog {
 
     val quickAccess: List<CampusModule> = modules.filter {
         it.id in setOf(
-            "schedule", "ecard", "score", "physique", "campus_run"
+            "schedule", "ecard", "physique", "campus_run"
         )
     }
 

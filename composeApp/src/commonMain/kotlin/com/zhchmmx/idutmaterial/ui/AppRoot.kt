@@ -43,7 +43,6 @@ import com.zhchmmx.idutmaterial.data.ModuleCatalog
 import com.zhchmmx.idutmaterial.data.OfficialAppRepository
 import com.zhchmmx.idutmaterial.data.OfficialServiceBootstrap
 import com.zhchmmx.idutmaterial.data.OfficialServiceStore
-import com.zhchmmx.idutmaterial.data.SchoolAppRepository
 import com.zhchmmx.idutmaterial.data.SportsPlatform
 import com.zhchmmx.idutmaterial.data.UpdateManager
 import com.zhchmmx.idutmaterial.data.platformSupportsSilentUpdate
@@ -101,18 +100,9 @@ fun AppRoot(navigator: Navigator, startTab: Int = 0) {
         }
     }
 
-    // 登录后顺手缓存原版服务端的“成绩查询”入口，之后点成绩可以直接开网页。
-    // 顺便把学校原版服务列表拉一次，确保五个默认入口不是只在“全部服务”页才出现。
+    // 登录后把学校原版服务列表拉一次，确保默认入口不是只在“全部服务”页才出现。
     LaunchedEffect(loggedIn) {
         if (loggedIn) {
-            runCatching {
-                SchoolAppRepository.resolve(
-                    context = context,
-                    keywords = listOf("成绩查询", "成绩"),
-                    cacheKey = "grade_query",
-                    force = false
-                )
-            }
             runCatching {
                 val result = OfficialAppRepository.load(context, force = false)
                 if (result is com.zhchmmx.idutmaterial.data.OfficialAppResult.Ok) {
@@ -142,25 +132,6 @@ fun AppRoot(navigator: Navigator, startTab: Int = 0) {
     val openModule: (CampusModule) -> Unit = { module ->
         if (module.id == "schedule") {
             navigator.openNative("schedule")
-        } else if (module.id == "score") {
-            // 成绩不再进入原生页：能拿到原版服务端入口就直接打开，
-            // 没有缓存时打开教务成绩网页；不在点击后等待联网解析。
-            val cached = SchoolAppRepository.cached(context, "grade_query")
-            val url = if (cached != null) {
-                SportsPlatform.officialUrl(
-                    raw = cached.url,
-                    type = cached.type,
-                    verify = AuthManager.verify(context)
-                )
-            } else {
-                ModuleCatalog.GRADE_URL
-            }
-            AuthManager.injectSession(context)
-            navigator.openWeb(
-                url = url,
-                title = "成绩查询",
-                desktop = cached == null
-            )
         } else if (module.id == "exam") {
             navigator.openNative("exam")
         } else if (module.id == "ecard") {
