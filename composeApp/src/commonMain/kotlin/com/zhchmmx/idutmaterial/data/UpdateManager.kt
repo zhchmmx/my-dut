@@ -44,7 +44,7 @@ sealed class UpdateBannerState {
  * iOS=Info.plist 的 CFBundleShortVersionString，两边都跟着打包参数走。
  */
 object AppInfo {
-    private const val FALLBACK_VERSION = "1.9.0"
+    private const val FALLBACK_VERSION = "1.9.1"
 
     val VERSION_NAME: String
         get() = platformVersionName().ifBlank { FALLBACK_VERSION }
