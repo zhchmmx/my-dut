@@ -503,6 +503,7 @@ class IosWebController {
               // shouldInterceptRequest，拿不到平台真实在用的 token，
               // 只能读 localStorage —— 那里面常常是上一轮登录留下的旧值。
               window.__idutSportsAuth = window.__idutSportsAuth || {};
+              try { window.__idutSportsAuth.userAgent = navigator.userAgent || ''; } catch (eua) {}
 
               function baseOf(url) {
                 try {
@@ -539,9 +540,14 @@ class IosWebController {
                 XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
                   try {
                     var n = String(name || '').toLowerCase();
+                    if (n === 'userid' || n === 'user_id' || n === 'studentnumber') {
+                      window.__idutSportsAuth.userId = String(value || '').trim();
+                    }
                     if (n === 'authorization' || n === 'tokenmobile' || n === 'token') {
                       var v = String(value || '').trim();
-                      if (v.length >= 8) {
+                      var u = String(this.__idutOpenUrl || '');
+                      var onPlatform = u.indexOf('/mobile') >= 0 || u.indexOf('/extExercise') >= 0;
+                      if (v.length >= 8 && onPlatform) {
                         var state = window.__idutSportsAuth;
                         // raw 必须原样保留：Authorization 可能带 "Bearer " 前缀，
                         // 平台按原值校验，去掉前缀就会被判成登录超时。
@@ -569,6 +575,9 @@ class IosWebController {
                         var payload = JSON.parse(body);
                         var id = payload.userId || payload.userid || payload.studentNumber;
                         if (id) { window.__idutSportsAuth.userId = String(id); }
+                        if (String(xhr.__idutOpenUrl || '').indexOf('/extExercise') >= 0) {
+                          window.__idutSportsAuth.bodyKeys = Object.keys(payload).join(',');
+                        }
                       } catch (ignore4) {}
                     }
                   } catch (ignore5) {}

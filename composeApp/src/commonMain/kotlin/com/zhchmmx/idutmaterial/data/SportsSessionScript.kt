@@ -171,6 +171,8 @@ object SportsSessionScript {
             apiBase: apiBase,
             tokenSource: tokenSource,
             authHeader: String(live.header || ''),
+            userAgent: String(live.userAgent || ''),
+            bodyKeys: String(live.bodyKeys || ''),
             authAt: Number(live.at || 0),
             authStatus: Number(live.status || 0),
             authAbnormal: String(live.abnormal || ''),

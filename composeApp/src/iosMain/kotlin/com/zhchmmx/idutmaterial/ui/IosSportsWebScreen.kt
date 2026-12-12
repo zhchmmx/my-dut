@@ -335,6 +335,8 @@ private fun captureSession(
         val apiBase = json?.optString("apiBase").orEmpty()
         val source = json?.optString("tokenSource").orEmpty().ifBlank { "storage" }
         val header = json?.optString("authHeader").orEmpty().ifBlank { "storage" }
+        val userAgent = json?.optString("userAgent").orEmpty()
+        val bodyKeys = json?.optString("bodyKeys").orEmpty()
         val probeDetail = json?.optString("authAbnormal").orEmpty()
         if (token.isBlank() || apiBase.isBlank()) {
             scope.launch {
@@ -350,9 +352,9 @@ private fun captureSession(
             // WKWebView 的 Cookie 在 WebKit 自己的存储里，先同步到 HTTP 层，
             // 否则探活请求会拿着空 Cookie 去访问平台。
             CookieBridge.syncFromPlatform()
-            val probe = SportsRepository.probe(context, token, userId, apiBase)
+            val probe = SportsRepository.probe(context, token, userId, apiBase, userAgent)
             if (probe.state == SportsProbeState.OK) {
-                SportsSessionStore.save(context, token, probe.userId, probe.apiBase)
+                SportsSessionStore.save(context, token, probe.userId, probe.apiBase, userAgent)
                 Diagnostics.log(
                     context,
                     "体育平台已连接｜token=$source($header)｜${probe.detail.take(80)}"
@@ -364,6 +366,7 @@ private fun captureSession(
                 Diagnostics.log(
                     context,
                     "探活失败｜token=$source($header)｜abnormal=${probeDetail.ifBlank { "无" }}｜" +
+                        "body=${bodyKeys.ifBlank { "无" }}｜" +
                         probe.detail.take(120)
                 )
                 delay(if (probe.state == SportsProbeState.REJECTED) 3_000L else 1_500L)

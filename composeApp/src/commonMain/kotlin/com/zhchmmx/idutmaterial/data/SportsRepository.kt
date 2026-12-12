@@ -91,6 +91,10 @@ object SportsRepository {
     var lastDiagnostic: String? = null
         private set
 
+    private const val DEFAULT_UA =
+        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 weishao(3.3.12.75026)"
+
     private const val LOAD_TIMEOUT_MS = 30_000L
     private const val MAX_PROBES = 6
     private const val PROBE_GAP_MS = 400L
@@ -133,7 +137,7 @@ object SportsRepository {
                     val attempt = session.copy(apiBase = base, userId = userId)
                     val snapshot = loadAt(attempt)
                     // 用真正成功的 base / userId 回写，下一次不用再猜。
-                    SportsSessionStore.save(context, session.token, userId, base)
+                    SportsSessionStore.save(context, session.token, userId, base, session.userAgent)
                     lastDiagnostic = "成功 ${shortBase(base)}｜uid=${userId.ifBlank { "-" }}"
                     return snapshot
                 } catch (e: CancellationException) {
@@ -327,9 +331,10 @@ object SportsRepository {
         context: Context,
         token: String,
         userId: String,
-        apiBase: String
+        apiBase: String,
+        userAgent: String = ""
     ): SportsProbe = withContext(Dispatchers.Default) {
-        val session = SportsSession(token, userId, apiBase)
+        val session = SportsSession(token, userId, apiBase, userAgent)
         val userIds = candidateUserIds(context, userId)
         var rejected = false
         val attempts = mutableListOf<String>()
@@ -568,9 +573,7 @@ object SportsRepository {
         val headers = LinkedHashMap<String, String>()
         headers["Content-Type"] = "application/json;charset=UTF-8"
         headers["Accept"] = "application/json, text/plain, */*"
-        headers["User-Agent"] =
-            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
-                "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 weishao(3.3.12.75026)"
+        headers["User-Agent"] = session.userAgent.ifBlank { DEFAULT_UA }
         headers["X-Requested-With"] = "XMLHttpRequest"
             // Authorization 保留平台原始值（可能是 Bearer 前缀）；tokenMobile
             // 等其他头使用裸 token，避免出现 "Bearer Bearer" 或带前缀的 tokenMobile。

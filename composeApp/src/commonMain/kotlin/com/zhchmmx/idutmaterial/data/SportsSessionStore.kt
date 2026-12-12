@@ -7,7 +7,9 @@ import com.zhchmmx.idutmaterial.compat.PlatformContext as Context
 data class SportsSession(
     val token: String,
     val userId: String,
-    val apiBase: String
+    val apiBase: String,
+    /** 网页里实际使用的 UA。平台会把 token 和它绑定，原生请求必须用同一个。 */
+    val userAgent: String = ""
 )
 
 /**
@@ -21,6 +23,7 @@ object SportsSessionStore {
     private const val KEY_TOKEN = "token"
     private const val KEY_USER_ID = "user_id"
     private const val KEY_API_BASE = "api_base"
+    private const val KEY_USER_AGENT = "user_agent"
     private const val KEY_MONITORING = "monitoring"
 
     private fun prefs(context: Context) =
@@ -33,16 +36,25 @@ object SportsSessionStore {
         val userId = prefs(context).getString(KEY_USER_ID, null).orEmpty()
         val apiBase = prefs(context).getString(KEY_API_BASE, null)?.takeIf { it.isNotBlank() }
             ?: return null
-        return SportsSession(token, userId, apiBase.trimEnd('/') + "/")
+        val ua = prefs(context).getString(KEY_USER_AGENT, null).orEmpty()
+        return SportsSession(token, userId, apiBase.trimEnd('/') + "/", ua)
     }
 
-    fun save(context: Context, token: String, userId: String, apiBase: String) {
+    fun save(
+        context: Context,
+        token: String,
+        userId: String,
+        apiBase: String,
+        userAgent: String = ""
+    ) {
         if (token.isBlank() || apiBase.isBlank()) return
-        prefs(context).edit()
+        val editor = prefs(context).edit()
             .putString(KEY_TOKEN, token)
             .putString(KEY_USER_ID, userId)
             .putString(KEY_API_BASE, apiBase.trimEnd('/') + "/")
-            .apply()
+        // 空值不覆盖：安卓保存时没有 UA，别把网页登录带过来的那份冲掉。
+        if (userAgent.isNotBlank()) editor.putString(KEY_USER_AGENT, userAgent)
+        editor.apply()
     }
 
     fun clear(context: Context) {
@@ -50,6 +62,7 @@ object SportsSessionStore {
             .remove(KEY_TOKEN)
             .remove(KEY_USER_ID)
             .remove(KEY_API_BASE)
+            .remove(KEY_USER_AGENT)
             .apply()
     }
 
