@@ -525,6 +525,10 @@ class IosWebController {
                     this.__idutOpenUrl = args[1];
                     window.__idutSportsAuth.url = String(args[1] || '');
                     window.__idutSportsAuth.base = baseOf(args[1]);
+                    var uid = String(args[1] || '').match(/[?&]user[iI]d=([^&#]+)/);
+                    if (uid && uid[1]) {
+                      window.__idutSportsAuth.userId = decodeURIComponent(uid[1]);
+                    }
                   } catch (ignore0) {}
                   return originalOpen.apply(this, args);
                 };
@@ -539,9 +543,13 @@ class IosWebController {
                       var v = String(value || '').trim();
                       if (v.length >= 8) {
                         var state = window.__idutSportsAuth;
+                        // raw 必须原样保留：Authorization 可能带 "Bearer " 前缀，
+                        // 平台按原值校验，去掉前缀就会被判成登录超时。
+                        if (n === 'authorization' || !state.raw) {
+                          state.raw = v;
+                          state.header = n;
+                        }
                         state.token = v.replace(/^Bearer\s+/i, '');
-                        state.raw = v;
-                        state.header = n;
                         state.at = Date.now();
                       }
                     }
@@ -552,8 +560,18 @@ class IosWebController {
 
               try {
                 var originalSend = XMLHttpRequest.prototype.send;
-                XMLHttpRequest.prototype.send = function () {
+                XMLHttpRequest.prototype.send = function (body) {
                   var xhr = this;
+                  try {
+                    // 平台的 userId 可能是内部 id，不是学号；直接用页面请求里那个。
+                    if (typeof body === 'string' && body.charAt(0) === '{') {
+                      try {
+                        var payload = JSON.parse(body);
+                        var id = payload.userId || payload.userid || payload.studentNumber;
+                        if (id) { window.__idutSportsAuth.userId = String(id); }
+                      } catch (ignore4) {}
+                    }
+                  } catch (ignore5) {}
                   try {
                     xhr.addEventListener('load', function () {
                       try {

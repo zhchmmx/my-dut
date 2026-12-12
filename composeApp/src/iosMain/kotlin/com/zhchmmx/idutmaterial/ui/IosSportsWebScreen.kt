@@ -178,10 +178,15 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
                 targetLoaded = true
                 idleChecks = 0
                 status = "正在读取平台登录态…"
-                captureSession(controller, context, scope, captureAttempts, sessionAccepted, route, onBack) {
-                    sessionAccepted = true
-                    status = "已连接体育平台"
-                }
+                captureSession(
+                    controller, context, scope, captureAttempts, sessionAccepted,
+                    route, onBack,
+                    onAccepted = {
+                        sessionAccepted = true
+                        status = "已连接体育平台"
+                    },
+                    onStatus = { status = it }
+                )
                 captureAttempts += 1
             }
             isSportsLoginPage(url) -> {
@@ -312,23 +317,31 @@ private fun captureSession(
     alreadyAccepted: Boolean,
     route: IosRoute.SportsWeb,
     onBack: () -> Unit,
-    onAccepted: () -> Unit
+    onAccepted: () -> Unit,
+    onStatus: (String) -> Unit
 ) {
     if (alreadyAccepted) return
     if (attempt > 60) return
+    // 平台一直不认这个登录态就别无限转圈，把原因摆到界面上。
+    if (attempt >= 8) {
+        onStatus("平台没接受登录态，点右上角刷新重试")
+        Diagnostics.log(context, "体育平台登录态反复被拒，已停止重试")
+        return
+    }
     controller.evaluate(SportsSessionScript.SCRIPT) { raw ->
         val json = runCatching { JSONObject(raw ?: "{}") }.getOrNull()
         val token = json?.optString("token").orEmpty()
         val userId = json?.optString("userId").orEmpty()
         val apiBase = json?.optString("apiBase").orEmpty()
         val source = json?.optString("tokenSource").orEmpty().ifBlank { "storage" }
+        val header = json?.optString("authHeader").orEmpty().ifBlank { "storage" }
         val probeDetail = json?.optString("authAbnormal").orEmpty()
         if (token.isBlank() || apiBase.isBlank()) {
             scope.launch {
                 delay(1_000L)
                 captureSession(
                     controller, context, scope, attempt + 1, alreadyAccepted,
-                    route, onBack, onAccepted
+                    route, onBack, onAccepted, onStatus
                 )
             }
             return@evaluate
@@ -342,7 +355,7 @@ private fun captureSession(
                 SportsSessionStore.save(context, token, probe.userId, probe.apiBase)
                 Diagnostics.log(
                     context,
-                    "体育平台已连接｜token=$source｜${probe.detail.take(80)}"
+                    "体育平台已连接｜token=$source($header)｜${probe.detail.take(80)}"
                 )
                 onAccepted()
                 if (route.loginMode) onBack()
@@ -350,13 +363,13 @@ private fun captureSession(
                 // 把真实原因留在诊断里：是平台拒了 token，还是根本没连上接口。
                 Diagnostics.log(
                     context,
-                    "探活失败｜token=$source｜abnormal=${probeDetail.ifBlank { "无" }}｜" +
+                    "探活失败｜token=$source($header)｜abnormal=${probeDetail.ifBlank { "无" }}｜" +
                         probe.detail.take(120)
                 )
                 delay(if (probe.state == SportsProbeState.REJECTED) 3_000L else 1_500L)
                 captureSession(
                     controller, context, scope, attempt + 1, alreadyAccepted,
-                    route, onBack, onAccepted
+                    route, onBack, onAccepted, onStatus
                 )
             }
         }

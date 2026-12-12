@@ -588,7 +588,10 @@ object SportsRepository {
         )
         try {
             val abnormal = r.headers["abnormal"]
-            if (abnormal == "TIMEOUT") throw SportsAuthExpiredException(true, "abnormal=TIMEOUT")
+            if (abnormal == "TIMEOUT") {
+                val hint = if (r.body.trimStart().startsWith("<")) htmlHint(r.body) else r.body.take(80)
+                throw SportsAuthExpiredException(true, "abnormal=TIMEOUT｜$hint")
+            }
 
             val code = r.code
             if (code < 0) throw SportsNetworkException(r.error.orEmpty())

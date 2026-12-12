@@ -109,6 +109,10 @@ actual object CookieBridge {
     actual suspend fun syncFromPlatform() {
         // Android 直接读 CookieManager，无需镜像同步。
     }
+
+    actual fun resetSystemCookieStore() {
+        // Android 只有一套 CookieManager，没有需要单独清的旁路存储。
+    }
 }
 
 actual object RsaCipher {

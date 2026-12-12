@@ -25,6 +25,8 @@ expect object CookieBridge {
     suspend fun clearAll()
     /** iOS：把 WKHTTPCookieStore 里的 Cookie（如网页登录得到的 CASTGC）同步进内存镜像。 */
     suspend fun syncFromPlatform()
+    /** iOS：清掉 NSURLSession 那套遗留 Cookie；Android 无对应物，空实现。 */
+    fun resetSystemCookieStore()
 }
 
 /** RSA/ECB/PKCS1Padding 加密（登录密码），公钥内置在各平台实现里。 */

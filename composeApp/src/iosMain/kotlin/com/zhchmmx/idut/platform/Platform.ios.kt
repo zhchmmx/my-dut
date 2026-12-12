@@ -140,6 +140,9 @@ actual object CookieBridge {
      * 每次拼 Cookie 头之前清空它，等于让 NSURLSession 不再参与 Cookie：只认我们
      * 从 WK 同步过来的那一份，行为和安卓的 OkHttp（没有 CookieJar）一致。
      */
+    /** App 启动时清一次历史遗留的系统 Cookie，之后交给运行期自己维护。 */
+    actual fun resetSystemCookieStore() = clearSystemCookieStore()
+
     private fun clearSystemCookieStore() {
         val shared = NSHTTPCookieStorage.sharedHTTPCookieStorage ?: return
         shared.cookies?.forEach { item ->
@@ -148,7 +151,6 @@ actual object CookieBridge {
     }
 
     actual fun getCookie(url: String): String? {
-        clearSystemCookieStore()
         val host = urlHost(url)
         if (host.isBlank()) return null
         val path = url.substringAfter("://", url).substringAfter('/', "").let { "/$it" }

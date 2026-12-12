@@ -108,13 +108,16 @@ object SportsSessionScript {
           // 页面真实请求带出去的 token 才是准的；localStorage 里经常是上一轮的旧值。
           var live = {};
           try { live = window.__idutSportsAuth || {}; } catch (e4b) {}
-          var liveFresh = !!(live.token && live.at && (Date.now() - live.at) < 600000);
-          var token = liveFresh ? String(live.token) : '';
+          var liveFresh = !!((live.raw || live.token) && live.at && (Date.now() - live.at) < 600000);
+          // 一定用 raw：Authorization 可能带 "Bearer " 前缀，平台按原值校验。
+          var token = liveFresh ? String(live.raw || live.token) : '';
           var tokenSource = token ? 'live' : 'storage';
           if (!token) token = pickString(merged, tokenNames, 8);
           if (!token) token = scanObject(merged, tokenNames, 8, 0);
           if (!token) token = pickString(native, ['token', 'authorization', 'tokenmobile'], 8);
-          var userId = pickString(merged, userNames, 1);
+          // 页面真实请求里的 userId 最准（可能是内部 id，不是学号）。
+          var userId = liveFresh && live.userId ? String(live.userId) : '';
+          if (!userId) userId = pickString(merged, userNames, 1);
           if (!userId) userId = scanObject(merged, userNames, 1, 0);
           if (!userId) userId = pickString(native, ['userid', 'user_id', 'uid'], 1);
 
@@ -167,6 +170,7 @@ object SportsSessionScript {
             userId: userId,
             apiBase: apiBase,
             tokenSource: tokenSource,
+            authHeader: String(live.header || ''),
             authAt: Number(live.at || 0),
             authStatus: Number(live.status || 0),
             authAbnormal: String(live.abnormal || ''),
