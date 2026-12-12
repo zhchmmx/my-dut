@@ -4,7 +4,6 @@ import com.zhchmmx.idutmaterial.compat.getSharedPreferences
 
 import com.zhchmmx.idutmaterial.compat.PlatformContext as Context
 import com.zhchmmx.idutmaterial.compat.Uri
-import com.zhchmmx.idutmaterial.compat.Build
 import com.zhchmmx.idutmaterial.compat.CookieManager
 import com.zhchmmx.idutmaterial.compat.WebHost
 import com.zhchmmx.idutmaterial.compat.webHostName
@@ -12,6 +11,7 @@ import com.zhchmmx.idutmaterial.compat.webViewVersion
 import com.zhchmmx.idutmaterial.compat.SimpleDateFormat
 import com.zhchmmx.idutmaterial.compat.Date
 import com.zhchmmx.idutmaterial.compat.Locale
+import com.zhchmmx.idutmaterial.compat.platformLabel
 
 /** 页面自己补充的调试信息；值一律不输出，只输出有无、长度、年龄、域名。 */
 interface Diagnosable {
@@ -78,6 +78,20 @@ object Diagnostics {
         }
     }
 
+    private fun sportsBaseKind(base: String): String {
+        val kind = if (base.startsWith(SportsPlatform.WEBVPN_ORIGIN)) "vpn" else "直连"
+        val leaf = when {
+            base.contains("/mobilenew/") -> "mobilenew"
+            base.contains("/mobile/") -> "mobile"
+            else -> "root"
+        }
+        return "$kind-$leaf"
+    }
+
+    /** 诊断里不带完整学号/用户 id。 */
+    private fun maskLongDigits(text: String): String =
+        Regex("\\d{4,}").replace(text, "***")
+
     private fun ageMinutes(savedAt: Long): String =
         if (savedAt <= 0L) "无记录" else "${(com.zhchmmx.idut.util.nowMillis() - savedAt) / 60000}分钟前"
 
@@ -89,8 +103,9 @@ object Diagnostics {
 
     fun snapshot(context: Context, activity: WebHost?): String = buildString {
         appendLine("My大工 ${AppInfo.VERSION_NAME} (${1})")
-        appendLine("Android ${Build.VERSION.RELEASE}，WebView " +
-            (webViewVersion() ?: "未知"))
+        appendLine(
+            platformLabel() + (webViewVersion()?.let { "，WebView $it" } ?: "")
+        )
         appendLine("时间 ${time()}")
         appendLine("页面 ${activity?.let { webHostName(it) } ?: "无"}")
         appendLine()
@@ -107,6 +122,16 @@ object Diagnostics {
         appendLine("CAS Cookie：${cookieNames("https://sso.dlut.edu.cn/cas/login")}")
         appendLine("service.m Cookie：${cookieNames("https://service.m.dlut.edu.cn/")}")
         appendLine("webvpn Cookie：${cookieNames("https://webvpn.dlut.edu.cn/")}")
+        val sports = SportsSessionStore.get(context)
+        if (sports == null) {
+            appendLine("校园跑：无 token")
+        } else {
+            appendLine("校园跑：有 token，${sportsBaseKind(sports.apiBase)}")
+            appendLine("校园跑 Cookie：${cookieNames(sports.apiBase)}")
+            SportsRepository.lastDiagnostic?.let {
+                appendLine("校园跑最近一次：${maskLongDigits(it)}")
+            }
+        }
         (activity as? Diagnosable)?.diagBlock()?.let {
             appendLine()
             appendLine("--- 当前页面 ---")

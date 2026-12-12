@@ -30,6 +30,7 @@ import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSData
 import platform.Foundation.NSDate
 import platform.Foundation.NSHTTPCookie
+import platform.Foundation.NSHTTPCookieStorage
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLRequest
 import platform.Foundation.timeIntervalSince1970
@@ -144,7 +145,17 @@ actual object CookieBridge {
             }
         }
         if (matched.isEmpty()) return null
-        return matched.joinToString("; ") { "${it.name}=${it.value}" }
+        // 同名 Cookie 只能发一个：WK 里同一个名字可能按不同 path 各存一份
+        // （/、/mobilenew/ ...），全拼进请求头等于把新旧两个会话一起递给平台，
+        // 平台挑到旧的就判「登录已过期」。取路径最具体的那一份。
+        val best = LinkedHashMap<String, Mirrored>()
+        for (cookie in matched) {
+            val prev = best[cookie.name]
+            if (prev == null || cookie.path.length >= prev.path.length) {
+                best[cookie.name] = cookie
+            }
+        }
+        return best.values.joinToString("; ") { "${it.name}=${it.value}" }
     }
 
     private fun matchesDomain(host: String, cookie: Mirrored): Boolean {
@@ -214,6 +225,13 @@ actual object CookieBridge {
                 store().deleteCookie(cookie) { locked { pending -= 1 } }
             }
             while (locked { pending } > 0) delay(20)
+            // NSURLSession 那套 Cookie 库和 WK 不是一回事，换账号后旧会话会残留在
+            // 这里，被自动附加到请求上。一起清掉。
+            NSHTTPCookieStorage.sharedHTTPCookieStorage?.cookies?.forEach { item ->
+                (item as? NSHTTPCookie)?.let { cookie ->
+                    NSHTTPCookieStorage.sharedHTTPCookieStorage?.deleteCookie(cookie)
+                }
+            }
         }
     }
 

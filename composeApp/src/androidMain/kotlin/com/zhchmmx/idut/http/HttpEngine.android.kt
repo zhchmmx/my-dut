@@ -1,7 +1,6 @@
 package com.zhchmmx.idut.http
 
-import io.ktor.client.engine.HttpClientEngineConfig
-import io.ktor.client.engine.HttpClientEngineFactory
+import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 
-actual fun httpEngine(): HttpClientEngineFactory<HttpClientEngineConfig> = OkHttp
+actual fun createHttpClient(): HttpClient = HttpClient(OkHttp) { applyHttpDefaults() }

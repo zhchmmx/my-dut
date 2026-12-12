@@ -3,9 +3,8 @@ package com.zhchmmx.idut.http
 import com.zhchmmx.idut.util.resolveUrl
 import com.zhchmmx.idut.util.urlHost
 import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
 import kotlinx.coroutines.CancellationException
-import io.ktor.client.engine.HttpClientEngineConfig
-import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.header
 import io.ktor.client.request.request
@@ -17,8 +16,19 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.content.TextContent
 
-/** Android=OkHttp，iOS=Darwin。 */
-expect fun httpEngine(): HttpClientEngineFactory<HttpClientEngineConfig>
+/** Android=OkHttp，iOS=Darwin。各平台自己建客户端，好关掉平台自带的 Cookie 处理。 */
+expect fun createHttpClient(): HttpClient
+
+/** 两端共用的默认配置。 */
+internal fun HttpClientConfig<*>.applyHttpDefaults() {
+    followRedirects = false
+    expectSuccess = false
+    install(HttpTimeout) {
+        connectTimeoutMillis = 20_000
+        requestTimeoutMillis = 35_000
+        socketTimeoutMillis = 30_000
+    }
+}
 
 /**
  * 原工程用 HttpURLConnection + instanceFollowRedirects=false 手动跟跳转，
@@ -26,17 +36,7 @@ expect fun httpEngine(): HttpClientEngineFactory<HttpClientEngineConfig>
  */
 object Http {
 
-    val client: HttpClient by lazy {
-        HttpClient(httpEngine()) {
-            followRedirects = false
-            expectSuccess = false
-            install(HttpTimeout) {
-                connectTimeoutMillis = 20_000
-                requestTimeoutMillis = 35_000
-                socketTimeoutMillis = 30_000
-            }
-        }
-    }
+    val client: HttpClient by lazy { createHttpClient() }
 
     data class Result(
         val code: Int,

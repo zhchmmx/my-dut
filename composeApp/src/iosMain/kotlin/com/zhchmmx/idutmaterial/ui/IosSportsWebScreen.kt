@@ -39,6 +39,7 @@ import com.zhchmmx.idut.platform.CookieBridge
 import com.zhchmmx.idutmaterial.compat.LocalContext
 import com.zhchmmx.idutmaterial.compat.toast
 import com.zhchmmx.idutmaterial.data.AuthManager
+import com.zhchmmx.idutmaterial.data.Diagnostics
 import com.zhchmmx.idutmaterial.data.SportsPlatform
 import com.zhchmmx.idutmaterial.data.SportsProbeState
 import com.zhchmmx.idutmaterial.data.SportsRepository
@@ -316,13 +317,12 @@ private fun captureSession(
     if (alreadyAccepted) return
     if (attempt > 60) return
     controller.evaluate(SportsSessionScript.SCRIPT) { raw ->
-        val captured = runCatching {
-            val json = JSONObject(raw ?: "{}")
-            Pair(json.optString("token"), json.optString("userId")) to json.optString("apiBase")
-        }.getOrNull()
-        val token = captured?.first?.first.orEmpty()
-        val userId = captured?.first?.second.orEmpty()
-        val apiBase = captured?.second.orEmpty()
+        val json = runCatching { JSONObject(raw ?: "{}") }.getOrNull()
+        val token = json?.optString("token").orEmpty()
+        val userId = json?.optString("userId").orEmpty()
+        val apiBase = json?.optString("apiBase").orEmpty()
+        val source = json?.optString("tokenSource").orEmpty().ifBlank { "storage" }
+        val probeDetail = json?.optString("authAbnormal").orEmpty()
         if (token.isBlank() || apiBase.isBlank()) {
             scope.launch {
                 delay(1_000L)
@@ -340,10 +340,20 @@ private fun captureSession(
             val probe = SportsRepository.probe(context, token, userId, apiBase)
             if (probe.state == SportsProbeState.OK) {
                 SportsSessionStore.save(context, token, probe.userId, probe.apiBase)
+                Diagnostics.log(
+                    context,
+                    "体育平台已连接｜token=$source｜${probe.detail.take(80)}"
+                )
                 onAccepted()
                 if (route.loginMode) onBack()
             } else {
-                delay(1_500L)
+                // 把真实原因留在诊断里：是平台拒了 token，还是根本没连上接口。
+                Diagnostics.log(
+                    context,
+                    "探活失败｜token=$source｜abnormal=${probeDetail.ifBlank { "无" }}｜" +
+                        probe.detail.take(120)
+                )
+                delay(if (probe.state == SportsProbeState.REJECTED) 3_000L else 1_500L)
                 captureSession(
                     controller, context, scope, attempt + 1, alreadyAccepted,
                     route, onBack, onAccepted

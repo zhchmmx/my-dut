@@ -335,6 +335,8 @@ actual fun openSettingsScreen(context: PlatformContext) {
     com.zhchmmx.idutmaterial.ui.IosNavHub.push("settings")
 }
 
+actual fun platformLabel(): String = "iOS ${platform.UIKit.UIDevice.currentDevice.systemVersion}"
+
 actual fun webViewVersion(): String? = null
 
 actual fun webHostName(host: WebHost): String = "ComposeUIViewController"

@@ -81,6 +81,9 @@ expect fun clearWebCache(context: PlatformContext)
 /** 打开设置页（Android=SettingsActivity，iOS=共享路由）。 */
 expect fun openSettingsScreen(context: PlatformContext)
 
+/** 平台名 + 系统版本（诊断用，别在 iOS 上也写 Android）。 */
+expect fun platformLabel(): String
+
 /** WebView 内核版本（诊断用）。 */
 expect fun webViewVersion(): String?
 

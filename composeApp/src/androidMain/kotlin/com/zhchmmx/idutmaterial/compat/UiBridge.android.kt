@@ -235,6 +235,8 @@ actual fun openSettingsScreen(context: PlatformContext) {
     )
 }
 
+actual fun platformLabel(): String = "Android ${android.os.Build.VERSION.RELEASE}"
+
 actual fun webViewVersion(): String? =
     runCatching { android.webkit.WebView.getCurrentWebViewPackage()?.versionName }.getOrNull()
 

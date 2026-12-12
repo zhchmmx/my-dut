@@ -105,7 +105,13 @@ object SportsSessionScript {
           ];
           var native = {};
           try { native = window.__iscpAuth || {}; } catch (e4) {}
-          var token = pickString(merged, tokenNames, 8);
+          // 页面真实请求带出去的 token 才是准的；localStorage 里经常是上一轮的旧值。
+          var live = {};
+          try { live = window.__idutSportsAuth || {}; } catch (e4b) {}
+          var liveFresh = !!(live.token && live.at && (Date.now() - live.at) < 600000);
+          var token = liveFresh ? String(live.token) : '';
+          var tokenSource = token ? 'live' : 'storage';
+          if (!token) token = pickString(merged, tokenNames, 8);
           if (!token) token = scanObject(merged, tokenNames, 8, 0);
           if (!token) token = pickString(native, ['token', 'authorization', 'tokenmobile'], 8);
           var userId = pickString(merged, userNames, 1);
@@ -150,6 +156,8 @@ object SportsSessionScript {
           }
           var apiBase = '';
           try { apiBase = location.origin + prefix; } catch (e7) {}
+          // 抓到的真实请求地址比按 pathname 猜更可靠。
+          if (live.base) { apiBase = String(live.base); }
           var localKeys = [];
           try { localKeys = Object.keys(local).slice(0, 40); } catch (e8) {}
           var sessionKeys = [];
@@ -158,6 +166,11 @@ object SportsSessionScript {
             token: token,
             userId: userId,
             apiBase: apiBase,
+            tokenSource: tokenSource,
+            authAt: Number(live.at || 0),
+            authStatus: Number(live.status || 0),
+            authAbnormal: String(live.abnormal || ''),
+            authBase: String(live.base || ''),
             localKeys: localKeys,
             sessionKeys: sessionKeys,
             hasNativeToken: !!(native && (native.token || native.authorization)),

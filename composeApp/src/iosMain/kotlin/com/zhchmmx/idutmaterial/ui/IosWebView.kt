@@ -499,14 +499,75 @@ class IosWebController {
                 return base + (m[1] || '/');
               }
 
+              // 记录页面自己发出去的请求地址和鉴权头。WKWebView 没有
+              // shouldInterceptRequest，拿不到平台真实在用的 token，
+              // 只能读 localStorage —— 那里面常常是上一轮登录留下的旧值。
+              window.__idutSportsAuth = window.__idutSportsAuth || {};
+
+              function baseOf(url) {
+                try {
+                  var u = new URL(url, location.href);
+                  var p = u.pathname || '/';
+                  var i = p.indexOf('/mobilenew');
+                  if (i >= 0) { return u.origin + p.substring(0, i) + '/mobilenew/'; }
+                  i = p.indexOf('/mobile');
+                  if (i >= 0) { return u.origin + p.substring(0, i) + '/mobile/'; }
+                  return u.origin + '/';
+                } catch (e0) { return ''; }
+              }
+
               try {
                 var originalOpen = XMLHttpRequest.prototype.open;
                 XMLHttpRequest.prototype.open = function (method, url) {
                   var args = Array.prototype.slice.call(arguments);
                   args[1] = rewrite(url);
+                  try {
+                    this.__idutOpenUrl = args[1];
+                    window.__idutSportsAuth.url = String(args[1] || '');
+                    window.__idutSportsAuth.base = baseOf(args[1]);
+                  } catch (ignore0) {}
                   return originalOpen.apply(this, args);
                 };
               } catch (e) {}
+
+              try {
+                var originalSetHeader = XMLHttpRequest.prototype.setRequestHeader;
+                XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
+                  try {
+                    var n = String(name || '').toLowerCase();
+                    if (n === 'authorization' || n === 'tokenmobile' || n === 'token') {
+                      var v = String(value || '').trim();
+                      if (v.length >= 8) {
+                        var state = window.__idutSportsAuth;
+                        state.token = v.replace(/^Bearer\s+/i, '');
+                        state.raw = v;
+                        state.header = n;
+                        state.at = Date.now();
+                      }
+                    }
+                  } catch (ignore1) {}
+                  return originalSetHeader.apply(this, arguments);
+                };
+              } catch (e1) {}
+
+              try {
+                var originalSend = XMLHttpRequest.prototype.send;
+                XMLHttpRequest.prototype.send = function () {
+                  var xhr = this;
+                  try {
+                    xhr.addEventListener('load', function () {
+                      try {
+                        var state = window.__idutSportsAuth;
+                        state.status = xhr.status;
+                        state.abnormal = xhr.getResponseHeader('abnormal') || '';
+                        state.responseAt = Date.now();
+                        if (xhr.responseURL) { state.base = baseOf(xhr.responseURL); }
+                      } catch (ignore2) {}
+                    });
+                  } catch (ignore3) {}
+                  return originalSend.apply(this, arguments);
+                };
+              } catch (e2) {}
 
               try {
                 var originalFetch = window.fetch;
