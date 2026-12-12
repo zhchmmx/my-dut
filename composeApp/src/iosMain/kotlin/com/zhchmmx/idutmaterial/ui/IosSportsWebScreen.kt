@@ -162,7 +162,10 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
         targetRequested = true
     }
     DisposableEffect(controller) {
+        // 左滑返回时先让网页退历史，和返回按钮保持一致。
+        IosNavHub.backInterceptor = { controller.goBack() }
         onDispose {
+            IosNavHub.backInterceptor = null
             pollJob.value?.cancel()
             controller.release()
         }

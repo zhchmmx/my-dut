@@ -136,6 +136,9 @@ object SportsRepository {
                     SportsSessionStore.save(context, session.token, userId, base)
                     lastDiagnostic = "成功 ${shortBase(base)}｜uid=${userId.ifBlank { "-" }}"
                     return snapshot
+                } catch (e: CancellationException) {
+                    // 已经取消了，别再往下探。
+                    throw e
                 } catch (e: Exception) {
                     lastError = e
                     attempts += "${shortBase(base)}｜${userId.ifBlank { "-" }}｜${reason(e)}"
@@ -352,6 +355,8 @@ object SportsRepository {
                     if (e.strong) rejected = true
                     attempts += "${shortBase(base)}｜${uid.ifBlank { "-" }}｜${reason(e)}"
                     if (e.strong) break
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // 网络 / 服务端问题，换下一个候选继续问。
                     attempts += "${shortBase(base)}｜${uid.ifBlank { "-" }}｜${reason(e)}"
@@ -605,6 +610,8 @@ object SportsRepository {
             } catch (e: Exception) {
                 throw SportsServerException("非 JSON 响应")
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: SportsAuthExpiredException) {
             throw e
         } catch (e: SportsSessionMissingException) {

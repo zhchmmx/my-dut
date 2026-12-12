@@ -1,10 +1,17 @@
 package com.zhchmmx.idutmaterial.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
@@ -29,12 +36,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.zhchmmx.idut.platform.CookieBridge
@@ -98,6 +110,17 @@ object IosNavHub {
     }
 
     fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
+
+    /**
+     * Web 页面注册的返回拦截：返回 true 表示已被网页历史消费，页面不出栈。
+     * 只在对应页面在场时有效，页面销毁时必须清掉。
+     */
+    var backInterceptor: (() -> Boolean)? = null
+
+    /** 左滑返回 / 手势返回统一入口：先问网页，再出栈。 */
+    fun requestBack() {
+        if (backInterceptor?.invoke() != true) pop()
+    }
 }
 
 actual class Navigator {
@@ -155,6 +178,7 @@ private fun IosRootContent() {
     }
     val navigator = Navigator()
     val back = { IosNavHub.pop() }
+    IosSwipeBack {
     when (val route = stack.last()) {
         is IosRoute.Native -> when (route.id) {
             "schedule" -> ScheduleHost(navigator, back)
@@ -181,6 +205,96 @@ private fun IosRootContent() {
         is IosRoute.Settings -> SettingsScreen(back)
         is IosRoute.Web -> IosWebScreen(route, back)
         is IosRoute.SportsWeb -> IosSportsWebScreen(route, back)
+    }
+    }
+}
+
+/** 左边缘手势响应区宽度。 */
+private val EDGE_WIDTH = 28.dp
+
+/**
+ * iOS 左边缘右滑返回。
+ *
+ * 只有在屏幕左侧约 28dp 内起手才接管；接管前不消费任何事件，所以左上角返回按钮、
+ * 列表滚动、网页里的横向操作都照常工作。滑过 1/3 屏宽松手即返回，否则回弹。
+ */
+@Composable
+private fun IosSwipeBack(content: @Composable () -> Unit) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val offset = remember { Animatable(0f) }
+    var widthPx by remember { mutableFloatStateOf(0f) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface)
+            .onSizeChanged { widthPx = it.width.toFloat() }
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { translationX = offset.value }
+        ) {
+            content()
+        }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .width(EDGE_WIDTH)
+                .fillMaxHeight()
+                .pointerInput(Unit) {
+                    val edge = with(density) { EDGE_WIDTH.toPx() }
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        if (down.position.x > edge) return@awaitEachGesture
+
+                        var dx = 0f
+                        var dy = 0f
+                        var dragging = false
+                        var aborted = false
+                        var released = false
+                        while (!released) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null) {
+                                aborted = true
+                                released = true
+                                continue
+                            }
+                            if (!change.pressed) {
+                                released = true
+                                continue
+                            }
+                            val delta = change.positionChange()
+                            dx += delta.x
+                            dy += delta.y
+                            if (!dragging) {
+                                if (kotlin.math.abs(dy) > viewConfiguration.touchSlop &&
+                                    kotlin.math.abs(dy) > kotlin.math.abs(dx)
+                                ) {
+                                    aborted = true
+                                    released = true
+                                    continue
+                                }
+                                if (dx <= viewConfiguration.touchSlop) continue
+                                dragging = true
+                            }
+                            change.consume()
+                            offset.snapTo(dx.coerceIn(0f, widthPx))
+                        }
+
+                        if (!dragging) return@awaitEachGesture
+                        if (!aborted && widthPx > 0f && dx > widthPx / 3f) {
+                            offset.animateTo(widthPx, tween(200))
+                            IosNavHub.requestBack()
+                            offset.snapTo(0f)
+                        } else {
+                            offset.animateTo(0f, tween(180))
+                        }
+                    }
+                }
+        )
     }
 }
 
@@ -213,7 +327,12 @@ private fun IosWebScreen(route: IosRoute.Web, onBack: () -> Unit) {
         controller.load(route.url)
     }
     DisposableEffect(controller) {
-        onDispose { controller.release() }
+        // 左滑返回时先让网页退历史，和返回按钮、Activity 行为保持一致。
+        IosNavHub.backInterceptor = { controller.goBack() }
+        onDispose {
+            IosNavHub.backInterceptor = null
+            controller.release()
+        }
     }
 
     Scaffold(

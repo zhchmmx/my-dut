@@ -3,6 +3,7 @@ package com.zhchmmx.idut.http
 import com.zhchmmx.idut.util.resolveUrl
 import com.zhchmmx.idut.util.urlHost
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.CancellationException
 import io.ktor.client.engine.HttpClientEngineConfig
 import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.plugins.HttpTimeout
@@ -81,6 +82,10 @@ object Http {
                         setBody(TextContent(payload, ContentType.parse(contentType)))
                     }
                 }
+            } catch (e: CancellationException) {
+                // 协程取消不是网络故障，必须原样抛出去；
+                // 吞掉会把「Standalone coroutine was cancelled」当成请求失败报给用户。
+                throw e
             } catch (e: Exception) {
                 return Result(-1, "", currentUrl, e.message ?: e::class.simpleName.orEmpty())
             }

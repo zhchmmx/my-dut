@@ -1,12 +1,14 @@
 package com.zhchmmx.idutmaterial.data
 
 import com.zhchmmx.idutmaterial.compat.PlatformContext
+import com.zhchmmx.idut.platform.CookieBridge
 import com.zhchmmx.idutmaterial.compat.platformContext
 import com.zhchmmx.idutmaterial.liveactivity.IosLiveActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -118,6 +120,7 @@ object IosCampusRunMonitor {
 
     fun appDidBecomeActive() {
         val context = platformContext()
+        scope.launch { syncCookies() }
         _hasSession.value = SportsSessionStore.get(context) != null
         // 只有之前真的开着监测才自动恢复；否则一进 App 就冒实时活动。
         if (_hasSession.value &&
@@ -156,15 +159,18 @@ object IosCampusRunMonitor {
     }
 
     private suspend fun runLoop(context: PlatformContext) {
+        // iOS 的 Cookie 只在内存镜像里，App 重启后是空的；不先同步回来，
+        // 请求会不带 Cookie 去打平台，被当成「登录已过期」。
+        syncCookies()
         while (currentCoroutineContext().isActive) {
-            val outcome = runCatching { SportsRepository.load(context) }
-            val snapshot = outcome.getOrNull()
-
-            if (snapshot == null) {
+            val snapshot = try {
+                SportsRepository.load(context)
+            } catch (e: CancellationException) {
+                // 页面离开 / 退后台主动取消，不是平台出错，别写进 error。
+                throw e
+            } catch (e: Exception) {
                 _snapshot.value = null
-                _error.value = (outcome.exceptionOrNull() as? SportsSessionMissingException)?.message
-                    ?: outcome.exceptionOrNull()?.message
-                    ?: "暂时无法获取校园跑状态，请稍后重试。"
+                _error.value = e.message ?: "暂时无法获取校园跑状态，请稍后重试。"
                 if (SportsSessionStore.get(context) == null) {
                     _hasSession.value = false
                     finish(context)
@@ -212,5 +218,9 @@ object IosCampusRunMonitor {
 
     private suspend fun pause(ms: Long) {
         withTimeoutOrNull(ms) { wake.receive() }
+    }
+
+    private suspend fun syncCookies() {
+        runCatching { CookieBridge.syncFromPlatform() }
     }
 }
