@@ -132,7 +132,23 @@ actual object CookieBridge {
         }
     }
 
+    /**
+     * NSURLSession 有一套自己的 Cookie 存储（NSHTTPCookieStorage），和 WKWebView 的
+     * 不是一回事，系统也不同步。它会把历次原生请求的 Set-Cookie 攒下来，发请求时
+     * 自动附加，于是同一个会话名可能带着新旧两个值到达平台，被判成「登录已过期」。
+     *
+     * 每次拼 Cookie 头之前清空它，等于让 NSURLSession 不再参与 Cookie：只认我们
+     * 从 WK 同步过来的那一份，行为和安卓的 OkHttp（没有 CookieJar）一致。
+     */
+    private fun clearSystemCookieStore() {
+        val shared = NSHTTPCookieStorage.sharedHTTPCookieStorage ?: return
+        shared.cookies?.forEach { item ->
+            (item as? NSHTTPCookie)?.let { shared.deleteCookie(it) }
+        }
+    }
+
     actual fun getCookie(url: String): String? {
+        clearSystemCookieStore()
         val host = urlHost(url)
         if (host.isBlank()) return null
         val path = url.substringAfter("://", url).substringAfter('/', "").let { "/$it" }
@@ -225,18 +241,13 @@ actual object CookieBridge {
                 store().deleteCookie(cookie) { locked { pending -= 1 } }
             }
             while (locked { pending } > 0) delay(20)
-            // NSURLSession 那套 Cookie 库和 WK 不是一回事，换账号后旧会话会残留在
-            // 这里，被自动附加到请求上。一起清掉。
-            NSHTTPCookieStorage.sharedHTTPCookieStorage?.cookies?.forEach { item ->
-                (item as? NSHTTPCookie)?.let { cookie ->
-                    NSHTTPCookieStorage.sharedHTTPCookieStorage?.deleteCookie(cookie)
-                }
-            }
+            clearSystemCookieStore()
         }
     }
 
     actual suspend fun syncFromPlatform() {
         withContext(Dispatchers.Main) {
+            clearSystemCookieStore()
             val cookies = suspendCancellableCoroutine { cont ->
                 store().getAllCookies { list ->
                     cont.resume(list.orEmpty())
