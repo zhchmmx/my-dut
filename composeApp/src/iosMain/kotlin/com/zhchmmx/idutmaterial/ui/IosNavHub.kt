@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +50,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.zhchmmx.idut.platform.CookieBridge
 import com.zhchmmx.idutmaterial.compat.CrashRecordDialog
 import com.zhchmmx.idutmaterial.compat.LocalContext
@@ -221,8 +223,12 @@ private val EDGE_WIDTH = 28.dp
 @Composable
 private fun IosSwipeBack(content: @Composable () -> Unit) {
     val density = androidx.compose.ui.platform.LocalDensity.current
+    val scope = rememberCoroutineScope()
     val offset = remember { Animatable(0f) }
+    var dragPx by remember { mutableFloatStateOf(0f) }
+    var animating by remember { mutableStateOf(false) }
     var widthPx by remember { mutableFloatStateOf(0f) }
+    val shown = if (animating) offset.value else dragPx
 
     Box(
         modifier = Modifier
@@ -233,7 +239,7 @@ private fun IosSwipeBack(content: @Composable () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { translationX = offset.value }
+                .graphicsLayer { translationX = shown }
         ) {
             content()
         }
@@ -247,7 +253,7 @@ private fun IosSwipeBack(content: @Composable () -> Unit) {
                     val edge = with(density) { EDGE_WIDTH.toPx() }
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        if (down.position.x > edge) return@awaitEachGesture
+                        if (down.position.x > edge || animating) return@awaitEachGesture
 
                         var dx = 0f
                         var dy = 0f
@@ -281,16 +287,25 @@ private fun IosSwipeBack(content: @Composable () -> Unit) {
                                 dragging = true
                             }
                             change.consume()
-                            offset.snapTo(dx.coerceIn(0f, widthPx))
+                            dragPx = dx.coerceIn(0f, widthPx)
                         }
 
                         if (!dragging) return@awaitEachGesture
-                        if (!aborted && widthPx > 0f && dx > widthPx / 3f) {
-                            offset.animateTo(widthPx, tween(200))
-                            IosNavHub.requestBack()
+                        val commit = !aborted && widthPx > 0f && dx > widthPx / 3f
+                        val from = dragPx
+                        // 手势作用域里不能调挂起函数，动画交给外部协程。
+                        scope.launch {
+                            animating = true
+                            offset.snapTo(from)
+                            if (commit) {
+                                offset.animateTo(widthPx, tween(200))
+                                IosNavHub.requestBack()
+                            } else {
+                                offset.animateTo(0f, tween(180))
+                            }
                             offset.snapTo(0f)
-                        } else {
-                            offset.animateTo(0f, tween(180))
+                            dragPx = 0f
+                            animating = false
                         }
                     }
                 }
