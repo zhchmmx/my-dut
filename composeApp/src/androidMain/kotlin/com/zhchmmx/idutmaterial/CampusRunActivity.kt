@@ -124,6 +124,15 @@ class CampusRunActivity : ComponentActivity() {
     }
 
     /**
+     * 离开校园跑页面：还在跑就继续后台监测；未起跑或已跑完就不必占着前台服务了。
+     * 具体判断在服务里，它手里有最近一次的快照。
+     */
+    override fun onStop() {
+        super.onStop()
+        CampusRunService.stopIfIdle(this)
+    }
+
+    /**
      * 后台监测默认开启；用户不再需要手动拨开关。
      * 没有体育平台登录态时不启动，避免无意义的前台服务。
      */

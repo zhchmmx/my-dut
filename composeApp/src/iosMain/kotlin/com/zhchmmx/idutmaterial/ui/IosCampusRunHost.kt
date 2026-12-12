@@ -38,8 +38,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,12 +53,11 @@ import androidx.compose.ui.unit.sp
 import com.zhchmmx.idutmaterial.compat.LocalContext
 import com.zhchmmx.idutmaterial.data.AppSettings
 import com.zhchmmx.idutmaterial.data.AuthManager
-import com.zhchmmx.idutmaterial.data.CampusRunBridge
+import com.zhchmmx.idutmaterial.data.IosCampusRunMonitor
 import com.zhchmmx.idutmaterial.data.CampusRunSnapshot
 import com.zhchmmx.idutmaterial.data.SportsPlatform
 import com.zhchmmx.idutmaterial.data.SportsRepository
 import com.zhchmmx.idutmaterial.data.SportsSessionStore
-import kotlinx.coroutines.delay
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -74,34 +74,32 @@ private data class IosCampusRunState(
 @Composable
 fun IosCampusRunHost(navigator: Navigator, onBack: () -> Unit) {
     val context = LocalContext.current
-    var refreshKey by remember { mutableIntStateOf(0) }
-    var state by remember { mutableStateOf(IosCampusRunState()) }
+    val snapshot by IosCampusRunMonitor.snapshot.collectAsState()
+    val monitorError by IosCampusRunMonitor.error.collectAsState()
+    val monitorActive by IosCampusRunMonitor.active.collectAsState()
+    val hasSession by IosCampusRunMonitor.hasSession.collectAsState()
 
+    // 轮询只有 IosCampusRunMonitor 一份：起跑后离开本页也继续，未起跑/跑完就停。
     LaunchedEffect(Unit) {
         AuthManager.injectSession(context)
+        IosCampusRunMonitor.enterScreen(context)
+    }
+    DisposableEffect(Unit) {
+        onDispose { IosCampusRunMonitor.leaveScreen(context) }
     }
 
-    // 从体育平台登录页返回时，IosRootContent 会重新创建本页面，refreshKey 随之重置；
-    // 这里再监听栈长度，保证返回后立刻重新拉一次状态。
-    LaunchedEffect(refreshKey, IosNavHub.stack.size) {
-        while (true) {
-            state = loadState(context)
-            if (state.hasSession) {
-                CampusRunBridge.start(context)
-                val snapshot = state.snapshot
-                com.zhchmmx.idutmaterial.liveactivity.IosLiveActivity.update(
-                    distanceMeters = snapshot?.distanceMeters ?: 0,
-                    goalMeters = snapshot?.goalMeters ?: 3000,
-                    isRunning = snapshot?.isRunning == true,
-                    isCompleted = snapshot?.isCompleted == true,
-                    status = snapshot?.statusLabel ?: "读取中"
-                )
-            } else {
-                CampusRunBridge.stop(context)
-            }
-            delay(if (state.snapshot?.isRunning == true) 10_000L else 30_000L)
-        }
+    // 从体育平台登录页返回时重新拉一次状态。
+    LaunchedEffect(IosNavHub.stack.size) {
+        IosCampusRunMonitor.requestRefresh()
     }
+
+    val state = IosCampusRunState(
+        hasSession = hasSession,
+        snapshot = snapshot,
+        error = monitorError,
+        monitoring = monitorActive,
+        loading = false
+    )
 
     Scaffold(
         topBar = {
@@ -152,7 +150,7 @@ fun IosCampusRunHost(navigator: Navigator, onBack: () -> Unit) {
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(
-                            onClick = { refreshKey += 1 },
+                            onClick = { IosCampusRunMonitor.requestRefresh() },
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -220,36 +218,6 @@ fun IosCampusRunHost(navigator: Navigator, onBack: () -> Unit) {
                 )
             }
         }
-    }
-}
-
-private suspend fun loadState(context: com.zhchmmx.idutmaterial.compat.PlatformContext): IosCampusRunState {
-    if (SportsSessionStore.get(context) == null) {
-        return IosCampusRunState(
-            hasSession = false,
-            error = null,
-            monitoring = false,
-            loading = false
-        )
-    }
-    val snapshot = runCatching { SportsRepository.load(context) }.getOrNull()
-    return try {
-        IosCampusRunState(
-            hasSession = true,
-            snapshot = snapshot,
-            error = if (snapshot == null) "暂时无法获取校园跑状态，请稍后重试。" else null,
-            monitoring = AppSettings.isCampusRunMonitoringEnabled(context) &&
-                SportsSessionStore.isMonitoring(context),
-            loading = false
-        )
-    } catch (e: Exception) {
-        IosCampusRunState(
-            hasSession = true,
-            error = e.message ?: "暂时无法获取校园跑状态，请稍后重试。",
-            monitoring = AppSettings.isCampusRunMonitoringEnabled(context) &&
-                SportsSessionStore.isMonitoring(context),
-            loading = false
-        )
     }
 }
 

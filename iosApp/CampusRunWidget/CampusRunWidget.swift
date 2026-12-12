@@ -11,6 +11,27 @@ struct CampusRunWidgetBundle: WidgetBundle {
     }
 }
 
+/// iOS 17 起实时活动支持按钮；16 上退化成只读卡片。
+private struct CampusRunActions: View {
+    var body: some View {
+        if #available(iOS 17.0, *) {
+            HStack(spacing: 8) {
+                Button(intent: CampusRunRefreshIntent()) {
+                    Text("刷新")
+                        .font(.caption2)
+                }
+                .buttonStyle(.bordered)
+
+                Button(intent: CampusRunStopIntent()) {
+                    Text("停止监测")
+                        .font(.caption2)
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+    }
+}
+
 struct CampusRunLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: CampusRunAttributes.self) { context in
@@ -41,10 +62,17 @@ struct CampusRunLiveActivity: Widget {
                 )
                 .tint(context.state.isCompleted ? .green : .accentColor)
 
-                Text(timerInterval: context.attributes.startedAt...Date.distantFuture, countsDown: false)
-                    .font(.caption2)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                HStack(alignment: .center) {
+                    if let updatedAt = context.state.updatedAt {
+                        // iOS 后台拿不到实时数据，把「最后一次更新时间」亮出来，
+                        // 避免用户以为卡住了。
+                        Text("更新于 \(updatedAt, style: .time)")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    CampusRunActions()
+                }
             }
             .padding()
             .activityBackgroundTint(Color.black.opacity(0.55))
@@ -61,16 +89,27 @@ struct CampusRunLiveActivity: Widget {
                         .lineLimit(1)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack {
-                        Text("\(context.state.distanceMeters) / \(context.state.goalMeters) 米")
-                            .font(.caption)
-                        Spacer()
-                        ProgressView(
-                            value: Double(min(context.state.distanceMeters, max(context.state.goalMeters, 1))),
-                            total: Double(max(context.state.goalMeters, 1))
-                        )
-                        .frame(width: 110)
-                        .tint(context.state.isCompleted ? .green : .accentColor)
+                    VStack(spacing: 6) {
+                        HStack {
+                            Text("\(context.state.distanceMeters) / \(context.state.goalMeters) 米")
+                                .font(.caption)
+                            Spacer()
+                            ProgressView(
+                                value: Double(min(context.state.distanceMeters, max(context.state.goalMeters, 1))),
+                                total: Double(max(context.state.goalMeters, 1))
+                            )
+                            .frame(width: 110)
+                            .tint(context.state.isCompleted ? .green : .accentColor)
+                        }
+                        HStack(spacing: 8) {
+                            if let updatedAt = context.state.updatedAt {
+                                Text("更新于 \(updatedAt, style: .time)")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            CampusRunActions()
+                        }
                     }
                 }
             } compactLeading: {

@@ -35,6 +35,7 @@ class CampusRunService : Service() {
     companion object {
         const val ACTION_STOP = "com.zhchmmx.idutmaterial.action.STOP_CAMPUS_RUN"
         const val ACTION_REFRESH = "com.zhchmmx.idutmaterial.action.REFRESH_CAMPUS_RUN"
+        const val ACTION_STOP_IF_IDLE = "com.zhchmmx.idutmaterial.action.STOP_IF_IDLE"
 
         private const val ACTIVE_INTERVAL_MS = 10_000L
         private const val IDLE_INTERVAL_MS = 60_000L
@@ -53,6 +54,17 @@ class CampusRunService : Service() {
             context.stopService(Intent(context, CampusRunService::class.java))
         }
 
+        /**
+         * 校园跑页面被划走时调用：还在跑就继续监测，没在跑（未起跑 / 已跑完）就停。
+         * 服务没在跑时直接忽略，避免为了停一个不存在的服务又把它拉起来。
+         */
+        fun stopIfIdle(context: Context) {
+            if (!SportsSessionStore.isMonitoring(context)) return
+            context.startService(
+                Intent(context, CampusRunService::class.java).setAction(ACTION_STOP_IF_IDLE)
+            )
+        }
+
         /** 心跳闹钟用的入口：立刻补一次刷新，而不是等下一次 delay。 */
         fun refresh(context: Context) {
             ContextCompat.startForegroundService(
@@ -66,6 +78,9 @@ class CampusRunService : Service() {
     private var loopJob: Job? = null
     private var startedAt = 0L
     private var lastWasRunning = false
+    /** 最近一次拿到的起跑状态；页面离开时据此决定要不要继续监测。 */
+    @Volatile
+    private var lastSnapshotRunning: Boolean? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var heartbeatArmed = false
 
@@ -88,6 +103,7 @@ class CampusRunService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> stopMonitoring()
+            ACTION_STOP_IF_IDLE -> if (lastSnapshotRunning != true) stopMonitoring()
             ACTION_REFRESH -> {
                 loopJob?.cancel()
                 startLoop()
@@ -131,6 +147,7 @@ class CampusRunService : Service() {
                 continue
             }
 
+            lastSnapshotRunning = snapshot.isRunning
             if (snapshot.isRunning) {
                 lastWasRunning = true
                 keepCpuAwake()
