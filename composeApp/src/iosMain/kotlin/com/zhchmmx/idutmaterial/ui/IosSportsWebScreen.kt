@@ -306,6 +306,12 @@ private fun isSportsLoginPage(url: String): Boolean =
         url.contains("sso.dlut.edu.cn") ||
         url.contains("webvpn.dlut.edu.cn/login")
 
+/** 抓取脚本会把页面里的键名一并回传，这里拼成一行方便写进诊断。 */
+private fun keysOf(json: JSONObject?, key: String): String {
+    val array = json?.optJSONArray(key) ?: return "-"
+    return "[${(0 until array.length()).joinToString(",") { array.optString(it) }.take(180)}]"
+}
+
 private fun isSportsPlatformPage(url: String): Boolean {
     val path = url.substringBefore('?').substringBefore('#')
     return path.contains("/mobilenew/") ||
@@ -348,6 +354,19 @@ private fun captureSession(
         // 页面自己那发请求的状态码：302 说明连页面都被网关踢回登录页。
         val authStatus = json?.optInt("authStatus", 0) ?: 0
         if (token.isBlank() || apiBase.isBlank()) {
+            // 这正是最难受的一段：探活根本没发出去，日志里只有「无 token」。
+            // 把页面里真实存在的键名记下来，才能判断是注入没生效、平台换了取 token 的方式，
+            // 还是页面压根没加载出来。
+            if (attempt == 3 || attempt == 12) {
+                Diagnostics.log(
+                    context,
+                    "抓不到体育平台 token｜url=${json?.optString("url").orEmpty().take(100)}｜" +
+                        "base=${apiBase.take(70)}｜local=${keysOf(json, "localKeys")}｜" +
+                        "session=${keysOf(json, "sessionKeys")}｜" +
+                        "native=${json?.optBoolean("hasNativeToken")}｜" +
+                        "bodyKeys=${bodyKeys.take(80)}｜auth=${authStatus}"
+                )
+            }
             scope.launch {
                 delay(1_000L)
                 captureSession(

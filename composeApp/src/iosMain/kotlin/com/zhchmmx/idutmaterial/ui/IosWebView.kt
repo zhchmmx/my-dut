@@ -600,6 +600,59 @@ class IosWebController {
                 var originalFetch = window.fetch;
                 if (originalFetch) {
                   window.fetch = function (input, init) {
+                    var state = window.__idutSportsAuth || {};
+                    var url = '';
+                    try {
+                      url = typeof input === 'string' ? input : ((input && input.url) || '');
+                      var onPlatform = url.indexOf('/mobile') >= 0 || url.indexOf('/extExercise') >= 0;
+                      // 平台新版本走 fetch/axios-fetch 适配器，只在 XHR 上挂补丁就永远抓不到
+                      // Authorization：安卓那边由 shouldInterceptRequest 原生拿，不受影响。
+                      if (onPlatform) {
+                        var headers = (init && init.headers) ||
+                          (input && typeof input === 'object' && input.headers);
+                        var pairs = [];
+                        try {
+                          if (headers instanceof Headers) {
+                            headers.forEach(function (v, k) { pairs.push([k, v]); });
+                          } else if (Array.isArray(headers)) {
+                            pairs = headers;
+                          } else if (headers) {
+                            pairs = Object.keys(headers).map(function (k) { return [k, headers[k]]; });
+                          }
+                        } catch (eH) {}
+                        for (var hi = 0; hi < pairs.length; hi++) {
+                          var hn = String(pairs[hi][0] || '').toLowerCase();
+                          var hv = String(pairs[hi][1] == null ? '' : pairs[hi][1]).trim();
+                          if (hn === 'userid' || hn === 'user_id' || hn === 'studentnumber') {
+                            state.userId = hv;
+                          }
+                          if ((hn === 'authorization' || hn === 'tokenmobile' || hn === 'token') &&
+                              hv.length >= 8) {
+                            // raw 原样保留：Authorization 可能带 Bearer 前缀，平台按原值校验。
+                            if (hn === 'authorization' || !state.raw) {
+                              state.raw = hv;
+                              state.header = hn;
+                            }
+                            state.token = hv.replace(/^Bearer\s+/i, '');
+                            state.at = Date.now();
+                            state.url = url;
+                            state.base = baseOf(url);
+                          }
+                        }
+                        var bodyText = (init && init.body) ||
+                          (input && typeof input === 'object' && input.body);
+                        if (typeof bodyText === 'string' && bodyText.charAt(0) === '{') {
+                          try {
+                            var payload = JSON.parse(bodyText);
+                            var id = payload.userId || payload.userid || payload.studentNumber;
+                            if (id) { state.userId = String(id); }
+                            if (url.indexOf('/extExercise') >= 0) {
+                              state.bodyKeys = Object.keys(payload).join(',');
+                            }
+                          } catch (eP) {}
+                        }
+                      }
+                    } catch (eF) {}
                     try {
                       if (typeof input === 'string') {
                         input = rewrite(input);
@@ -608,7 +661,21 @@ class IosWebController {
                         if (next !== input.url) { input = new Request(next, input); }
                       }
                     } catch (ignore) {}
-                    return originalFetch.call(this, input, init);
+                    var promise = originalFetch.call(this, input, init);
+                    try {
+                      promise.then(function (res) {
+                        try {
+                          if (res && window.__idutSportsAuth) {
+                            var st = window.__idutSportsAuth;
+                            st.status = res.status;
+                            st.abnormal = (res.headers && res.headers.get('abnormal')) || '';
+                            st.responseAt = Date.now();
+                          }
+                        } catch (eR) {}
+                        return res;
+                      });
+                    } catch (eT) {}
+                    return promise;
                   };
                 }
               } catch (e2) {}
