@@ -42,6 +42,7 @@ kotlin {
             implementation("com.russhwolf:multiplatform-settings:1.3.0")
             implementation("com.russhwolf:multiplatform-settings-no-arg:1.3.0")
             implementation("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.9.0")
+            implementation("sh.calvin.reorderable:reorderable:3.1.0")
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

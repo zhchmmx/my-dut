@@ -1,23 +1,24 @@
 package com.zhchmmx.idutmaterial.ui
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector2D
-import androidx.compose.animation.core.VectorConverter
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,32 +31,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.zhchmmx.idutmaterial.data.CampusModule
-import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyGridState
 
 @Composable
 fun SectionTitle(text: String, action: String? = null, onAction: (() -> Unit)? = null) {
@@ -110,6 +102,15 @@ fun ModuleTile(
     }
 }
 
+private val ModuleTileHeight = 104.dp
+private val ModuleGridSpacing = 10.dp
+
+/**
+ * 首页「常用服务」图标网格。
+ *
+ * 排序交给 sh.calvin.reorderable：长按后图标跟手飘起，拖动途中其他图标实时让位，
+ * 松手才落到新位置；非编辑模式下长按不触发拖动。
+ */
 @Composable
 fun ModuleGrid(
     modules: List<CampusModule>,
@@ -121,167 +122,90 @@ fun ModuleGrid(
     onReorder: ((List<String>) -> Unit)? = null,
     onRemove: ((String) -> Unit)? = null
 ) {
-    val scope = rememberCoroutineScope()
-    val density = LocalDensity.current
     val byId = remember(modules) { modules.associateBy { it.id } }
-    var previewIds by remember(modules) { mutableStateOf(modules.map { it.id }) }
-    var draggingId by remember { mutableStateOf<String?>(null) }
-    var dragPointer by remember { mutableStateOf(Offset.Zero) }
-    var grab by remember { mutableStateOf(Offset.Zero) }
-    var dragWidth by remember { mutableStateOf(0f) }
-    var gridOrigin by remember { mutableStateOf(Offset.Zero) }
-    val slotBounds = remember { mutableStateMapOf<String, Rect>() }
-    val shift = remember { mutableStateMapOf<String, Animatable<Offset, AnimationVector2D>>() }
-    var snapshot by remember { mutableStateOf<Map<String, Offset>?>(null) }
+    var order by remember(modules) { mutableStateOf(modules.map { it.id }) }
+    // 拖动回调里要读最新的顺序和回调，闭包会滞后，所以走 rememberUpdatedState。
+    val latestOrder = rememberUpdatedState(order)
+    val latestOnReorder = rememberUpdatedState(onReorder)
+    val latestModules = rememberUpdatedState(modules)
+    val haptic = LocalHapticFeedback.current
 
-    // 预览顺序变了之后，等这一帧布局完成就把快照清掉，
-    // 否则之后无关的重新布局会被误当成一次位移再播一遍动画。
-    LaunchedEffect(previewIds) {
-        withFrameNanos { }
-        snapshot = null
+    val gridState = rememberLazyGridState()
+    val reorderableState = rememberReorderableLazyGridState(gridState) { from, to ->
+        order = order.toMutableList().apply { add(to.index, removeAt(from.index)) }
     }
 
-    Box(modifier = Modifier.onGloballyPositioned { gridOrigin = it.boundsInRoot().topLeft }) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            previewIds.chunked(columns).forEach { rowItems ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    rowItems.forEach { id ->
-                        val module = byId[id] ?: return@forEach
-                        val dragging = draggingId == id
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .onGloballyPositioned { coords ->
-                                    val rect = coords.boundsInRoot()
-                                    slotBounds[id] = rect
-                                    // 让位动画：从上一帧的位置滑到新位置。
-                                    val snap = snapshot
-                                    val prev = snap?.get(id)
-                                    if (prev != null && prev != rect.topLeft) {
-                                        val anim = shift.getOrPut(id) {
-                                            Animatable(Offset.Zero, Offset.VectorConverter)
-                                        }
-                                        scope.launch {
-                                            anim.snapTo(prev - rect.topLeft)
-                                            anim.animateTo(Offset.Zero, tween(220))
-                                        }
+    val rows = (order.size + columns - 1) / columns
+    val gridHeight = ModuleTileHeight * rows + ModuleGridSpacing * (rows - 1).coerceAtLeast(0)
+
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(columns),
+        state = gridState,
+        userScrollEnabled = false,
+        verticalArrangement = Arrangement.spacedBy(ModuleGridSpacing),
+        horizontalArrangement = Arrangement.spacedBy(ModuleGridSpacing),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(gridHeight)
+    ) {
+        items(order, key = { it }) { id ->
+            val module = byId[id]
+            if (module != null) {
+                ReorderableItem(reorderableState, key = id) { isDragging ->
+                    val scale by animateFloatAsState(
+                        targetValue = if (isDragging) 1.08f else 1f,
+                        label = "tileScale"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(ModuleTileHeight)
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                                if (isDragging) {
+                                    shadowElevation = 14.dp.toPx()
+                                    shape = RoundedCornerShape(20.dp)
+                                }
+                            }
+                            .longPressDraggableHandle(
+                                enabled = editMode && onReorder != null,
+                                onDragStarted = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                },
+                                onDragStopped = {
+                                    val committed = latestOrder.value
+                                    if (committed != latestModules.value.map { it.id }) {
+                                        latestOnReorder.value?.invoke(committed)
                                     }
                                 }
-                                .graphicsLayer {
-                                    val offset = shift[id]?.value ?: Offset.Zero
-                                    translationX = offset.x
-                                    translationY = offset.y
-                                }
-                                .then(
-                                    if (!editMode || onReorder == null) Modifier
-                                    else Modifier.pointerInput(id, editMode) {
-                                        detectDragGesturesAfterLongPress(
-                                            onDragStart = { local ->
-                                                draggingId = id
-                                                dragPointer = (slotBounds[id]?.topLeft ?: Offset.Zero) + local
-                                                grab = local
-                                                dragWidth = slotBounds[id]?.width ?: 0f
-                                            },
-                                            onDrag = { change, delta ->
-                                                change.consume()
-                                                dragPointer += delta
-                                                val moving = draggingId ?: return@detectDragGesturesAfterLongPress
-                                                val target = previewIds.firstOrNull { other ->
-                                                    other != moving && slotBounds[other]?.contains(dragPointer) == true
-                                                }
-                                                if (target != null) {
-                                                    val next = previewIds.toMutableList()
-                                                    next.remove(moving)
-                                                    val at = next.indexOf(target)
-                                                    if (at >= 0) {
-                                                        next.add(at, moving)
-                                                        if (next != previewIds) {
-                                                            snapshot = slotBounds.mapValues { it.value.topLeft }
-                                                            previewIds = next
-                                                        }
-                                                    }
-                                                }
-                                            },
-                                            onDragEnd = {
-                                                val committed = previewIds
-                                                draggingId = null
-                                                if (committed.map { it } != modules.map { it.id }) {
-                                                    onReorder?.invoke(committed)
-                                                }
-                                            },
-                                            onDragCancel = { draggingId = null }
-                                        )
-                                    }
+                            )
+                    ) {
+                        ModuleTile(
+                            module = module,
+                            onClick = { if (!editMode) onOpen(module) },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        if (editMode && onRemove != null) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.errorContainer,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = 6.dp, y = (-6).dp)
+                                    .size(22.dp)
+                                    .clickable { onRemove(module.id) }
+                            ) {
+                                Icon(
+                                    Icons.Filled.Close,
+                                    contentDescription = "从首页移除",
+                                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.padding(4.dp)
                                 )
-                        ) {
-                            // 被拎起来的那个只留一个看不见的占位，其他图标就是围着它让位。
-                            if (dragging) {
-                                ModuleTile(
-                                    module = module,
-                                    onClick = {},
-                                    modifier = Modifier.fillMaxWidth().alpha(0f)
-                                )
-                            } else {
-                                Box(modifier = Modifier.fillMaxWidth()) {
-                                    ModuleTile(
-                                        module = module,
-                                        onClick = { if (!editMode) onOpen(module) },
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    if (editMode && onRemove != null) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.errorContainer,
-                                            modifier = Modifier
-                                                .align(Alignment.TopEnd)
-                                                .offset(x = 6.dp, y = (-6).dp)
-                                                .size(22.dp)
-                                                .clickable { onRemove(module.id) }
-                                        ) {
-                                            Icon(
-                                                Icons.Filled.Close,
-                                                contentDescription = "从首页移除",
-                                                tint = MaterialTheme.colorScheme.onErrorContainer,
-                                                modifier = Modifier.padding(4.dp)
-                                            )
-                                        }
-                                    }
-                                }
                             }
                         }
                     }
-                    repeat(columns - rowItems.size) {
-                        Spacer(Modifier.weight(1f))
-                    }
                 }
-            }
-        }
-
-        // 跟着手指走的那一层：放大、带阴影，盖在所有格子上面。
-        val movingId = draggingId
-        val moving = movingId?.let { byId[it] }
-        if (moving != null) {
-            Box(
-                modifier = Modifier
-                    .offset {
-                        IntOffset(
-                            (dragPointer.x - grab.x - gridOrigin.x).roundToInt(),
-                            (dragPointer.y - grab.y - gridOrigin.y).roundToInt()
-                        )
-                    }
-                    .width(with(density) { dragWidth.toDp() })
-                    .graphicsLayer {
-                        scaleX = 1.08f
-                        scaleY = 1.08f
-                        shadowElevation = 14.dp.toPx()
-                        shape = RoundedCornerShape(20.dp)
-                    }
-            ) {
-                ModuleTile(
-                    module = moving,
-                    onClick = {},
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
         }
     }
