@@ -85,6 +85,7 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
     var sessionAccepted by remember { mutableStateOf(false) }
     var gatewayReloaded by remember { mutableStateOf(false) }
     var captureAttempts by remember { mutableStateOf(0) }
+    var pageLogs by remember { mutableStateOf(0) }
     var usedDirectFallback by remember { mutableStateOf(false) }
     val pollJob = remember { mutableStateOf<Job?>(null) }
 
@@ -174,6 +175,12 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
     }
 
     controller.onPageFinished = { url ->
+        // 先记落脚点：抓不到 token 和「压根没进平台页」是两回事。
+        // 没有这条，日志里只剩一句「无 token」，没法判断是哪一种。
+        if (pageLogs < 12) {
+            pageLogs += 1
+            Diagnostics.log(context, "体育平台网页落脚｜${url.take(120)}")
+        }
         when {
             isSportsPlatformPage(url) -> {
                 targetLoaded = true
