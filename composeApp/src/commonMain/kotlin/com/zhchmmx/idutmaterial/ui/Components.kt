@@ -6,6 +6,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -105,6 +106,9 @@ fun ModuleTile(
 private val ModuleTileHeight = 104.dp
 private val ModuleGridSpacing = 10.dp
 
+/** 网格顶部留白：编辑模式下第一排的删除叉会往上探出 6dp，别让它贴到标题。 */
+private val ModuleGridTopPadding = 14.dp
+
 /**
  * 首页「常用服务」图标网格。
  *
@@ -136,12 +140,15 @@ fun ModuleGrid(
     }
 
     val rows = (order.size + columns - 1) / columns
-    val gridHeight = ModuleTileHeight * rows + ModuleGridSpacing * (rows - 1).coerceAtLeast(0)
+    val gridHeight = ModuleGridTopPadding +
+        ModuleTileHeight * rows +
+        ModuleGridSpacing * (rows - 1).coerceAtLeast(0)
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
         state = gridState,
         userScrollEnabled = false,
+        contentPadding = PaddingValues(top = ModuleGridTopPadding),
         verticalArrangement = Arrangement.spacedBy(ModuleGridSpacing),
         horizontalArrangement = Arrangement.spacedBy(ModuleGridSpacing),
         modifier = Modifier
