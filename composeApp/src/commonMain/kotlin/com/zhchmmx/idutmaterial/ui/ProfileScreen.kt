@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -163,17 +164,6 @@ fun ProfileScreen(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                     )
                     SettingsRow(
-                        icon = Icons.Outlined.Sync,
-                        title = "检查更新",
-                        subtitle = "自动检查 GitHub Release · 当前 ${com.zhchmmx.idutmaterial.data.AppInfo.VERSION_NAME}",
-                        enabled = true,
-                        onClick = onCheckUpdate
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                    )
-                    SettingsRow(
                         icon = Icons.Outlined.Logout,
                         title = "退出登录",
                         subtitle = "清除登录令牌、Cookie 与网页数据",
@@ -216,6 +206,24 @@ fun ProfileScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+        }
+
+        item {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                SettingsRow(
+                    icon = Icons.Outlined.SystemUpdate,
+                    title = "检查更新",
+                    subtitle = "自动检查 GitHub Release · 当前 ${com.zhchmmx.idutmaterial.data.AppInfo.VERSION_NAME}",
+                    enabled = true,
+                    onClick = onCheckUpdate
+                )
             }
         }
     }

@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,7 +61,11 @@ import com.zhchmmx.idutmaterial.data.Campus
 import com.zhchmmx.idutmaterial.data.Diagnostics
 import com.zhchmmx.idutmaterial.data.MessageRepository
 import com.zhchmmx.idutmaterial.data.NetworkRepository
+import com.zhchmmx.idutmaterial.data.ThanksEntry
+import com.zhchmmx.idutmaterial.data.ThanksRepository
+import com.zhchmmx.idutmaterial.data.ThanksResult
 import com.zhchmmx.idutmaterial.notification.ReminderScheduler
+import com.zhchmmx.idutmaterial.compat.openExternal
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,12 +78,18 @@ fun SettingsScreen(onBack: () -> Unit) {
     var messageBackground by remember { mutableStateOf(AppSettings.isMessageBackgroundEnabled(context)) }
     var campusRun by remember { mutableStateOf(AppSettings.isCampusRunMonitoringEnabled(context)) }
     var debugMode by remember { mutableStateOf(Diagnostics.enabled(context)) }
-    var showThanks by remember { mutableStateOf(false) }
+    var thanks by remember { mutableStateOf<ThanksResult?>(null) }
+    var thanksReload by remember { mutableStateOf(0) }
     val notificationsAllowed = remember(context) {
         hasNotificationPermission(context)
     }
     val exactAlarmsAllowed = remember(context) {
         com.zhchmmx.idutmaterial.compat.canScheduleExactAlarms(context)
+    }
+
+    // 名单来自仓库里的 thanks.json，进设置页就拉一次；点重试会再拉。
+    LaunchedEffect(thanksReload) {
+        thanks = ThanksRepository.load(context)
     }
 
     Scaffold(
@@ -390,55 +401,82 @@ fun SettingsScreen(onBack: () -> Unit) {
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    ActionRow(
-                        icon = Icons.Outlined.FavoriteBorder,
-                        title = "感谢名单",
-                        subtitle = "提过意见建议、帮过忙的人都在这里",
-                        onClick = { showThanks = true }
-                    )
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Outlined.FavoriteBorder,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = "感谢名单",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        when (val current = thanks) {
+                            null -> Text(
+                                text = "加载中…",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            is ThanksResult.Ok -> {
+                                current.list.entries.forEach { entry ->
+                                    ThanksRow(entry)
+                                }
+                                if (current.list.footer.isNotBlank()) {
+                                    Text(
+                                        text = current.list.footer,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            is ThanksResult.Failure -> Text(
+                                text = current.message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.clickable { thanksReload += 1 }
+                            )
+                        }
+                    }
                 }
             }
 
         }
     }
-
-    if (showThanks) {
-        AlertDialog(
-            onDismissRequest = { showThanks = false },
-            title = { Text("感谢名单") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ThanksEntry(name = "Resuccess200", note = "盘锦校区校园网（PR #2）")
-                    ThanksEntry(name = "Loooif", note = "最早一批反馈与鼓励（Issue #1）")
-                    Text(
-                        text = "以及在群里提过问题、给过建议的每一位同学。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showThanks = false }) {
-                    Text("关闭")
-                }
-            }
-        )
-    }
 }
 
 @Composable
-private fun ThanksEntry(name: String, note: String) {
-    Column {
+private fun ThanksRow(entry: ThanksEntry) {
+    val context = LocalContext.current
+    val url = ThanksRepository.profileUrl(entry.id)
+    Column(
+        modifier = if (url != null) {
+            Modifier.clickable { openExternal(context, url) }
+        } else {
+            Modifier
+        }
+    ) {
         Text(
-            text = name,
+            text = entry.name,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold
         )
-        Text(
-            text = note,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (entry.contribution.isNotBlank()) {
+            Text(
+                text = entry.contribution,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
