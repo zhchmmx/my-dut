@@ -84,7 +84,6 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
     var idleChecks by remember { mutableStateOf(0) }
     var sessionAccepted by remember { mutableStateOf(false) }
     var gatewayReloaded by remember { mutableStateOf(false) }
-    var captureAttempts by remember { mutableStateOf(0) }
     var pageLogs by remember { mutableStateOf(0) }
     var usedDirectFallback by remember { mutableStateOf(false) }
     val pollJob = remember { mutableStateOf<Job?>(null) }
@@ -182,12 +181,23 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
             Diagnostics.log(context, "体育平台网页落脚｜${url.take(120)}")
         }
         when {
-            isSportsPlatformPage(url) -> {
+            isSportsLoginPage(url) -> {
+                status = "请完成统一身份认证登录"
+                idleChecks = 0
+                scheduleTargetCheck()
+            }
+
+            // 只要不是登录页就抓一次。以前这里卡 isSportsPlatformPage(url)，
+            // 平台把路由换成不含 /mobile 之后，正确的平台页面也会被当成「还没进去」，
+            // 抓取代码一次都不跑，诊断里永远只有一句「无 token」。
+            else -> {
                 targetLoaded = true
                 idleChecks = 0
                 status = "正在读取平台登录态…"
                 captureSession(
-                    controller, context, scope, captureAttempts, sessionAccepted,
+                    // 每次页面加载都从头开始一轮抓取：用累计计数的话，
+                    // 前面几页把额度耗光，真正进到平台页反而一次都不抓了。
+                    controller, context, scope, 0, sessionAccepted,
                     route, onBack, gatewayReloaded,
                     onGatewayReload = {
                         gatewayReloaded = true
@@ -199,16 +209,6 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
                     },
                     onStatus = { status = it }
                 )
-                captureAttempts += 1
-            }
-            isSportsLoginPage(url) -> {
-                status = "请完成统一身份认证登录"
-                idleChecks = 0
-                scheduleTargetCheck()
-            }
-            else -> {
-                status = "正在进入体育平台…"
-                scheduleTargetCheck()
             }
         }
     }
@@ -342,11 +342,10 @@ private fun captureSession(
 ) {
     if (alreadyAccepted) return
     if (attempt > 60) return
-    // 平台一直不认这个登录态就别无限转圈，把原因摆到界面上。
-    if (attempt >= 8) {
-        onStatus("平台没接受登录态，点右上角刷新重试")
-        Diagnostics.log(context, "体育平台登录态反复被拒，已停止重试")
-        return
+    // 抓不到 token 时只是在等页面把请求发出来，不能按「被平台拒绝」处理，
+    // 更不能因此提前收手；只有真拿到 token 却没通过探活才提示。
+    if (attempt >= 24) {
+        onStatus("还没读到登录态，可点右上角刷新重试")
     }
     controller.evaluate(SportsSessionScript.SCRIPT) { raw ->
         val json = runCatching { JSONObject(raw ?: "{}") }.getOrNull()
@@ -364,7 +363,7 @@ private fun captureSession(
             // 这正是最难受的一段：探活根本没发出去，日志里只有「无 token」。
             // 把页面里真实存在的键名记下来，才能判断是注入没生效、平台换了取 token 的方式，
             // 还是页面压根没加载出来。
-            if (attempt == 3 || attempt == 12) {
+            if (attempt == 3 || attempt == 12 || attempt == 24) {
                 Diagnostics.log(
                     context,
                     "抓不到体育平台 token｜url=${json?.optString("url").orEmpty().take(100)}｜" +
@@ -375,7 +374,7 @@ private fun captureSession(
                 )
             }
             scope.launch {
-                delay(1_000L)
+                delay(1_500L)
                 captureSession(
                     controller, context, scope, attempt + 1, alreadyAccepted,
                     route, onBack, gatewayReloaded, onGatewayReload, onAccepted, onStatus
