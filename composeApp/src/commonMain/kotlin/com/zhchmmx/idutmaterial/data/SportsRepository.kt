@@ -183,7 +183,17 @@ object SportsRepository {
             params = mapOf("userId" to session.userId),
             cookie = cookie
         )
-        if (rule.optString("status") != "PASS") throw SportsServerException()
+        if (rule.optString("status") != "PASS") {
+            // 探活 PASS 但取数失败时，必须把平台的原话留下来：
+            // 以前这里只报“服务端(异常)”，根本看不出是 token 过期还是参数问题。
+            val keys = buildList {
+                val it = rule.keys()
+                while (it.hasNext()) add(it.next())
+            }.take(12).joinToString(",")
+            throw SportsServerException(
+                "rule.status=${rule.optString("status")}｜msg=${rule.optString("msg").ifBlank { rule.optString("message") }}｜keys=$keys"
+            )
+        }
 
         val isRun = rule.optString("isRun", "0") == "1" ||
             rule.optBoolean("isRun", false)
