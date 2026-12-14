@@ -85,13 +85,16 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
     var sessionAccepted by remember { mutableStateOf(false) }
     var gatewayReloaded by remember { mutableStateOf(false) }
     var pageLogs by remember { mutableStateOf(0) }
-    var usedDirectFallback by remember { mutableStateOf(false) }
+    var usedWebVpnFallback by remember { mutableStateOf(false) }
     val pollJob = remember { mutableStateOf<Job?>(null) }
 
+    // 和 Android 的 loadDirect 一致：默认先走校内直连（202.118.65.138:8081）。
+    // iOS 之前无条件把它包成 WebVPN，连探活请求都要穿一层网关，
+    // 网关转发超时就回 abnormal=TIMEOUT，和安卓的成功率天然不同。
     var target by remember(route.path) {
-        mutableStateOf(SportsPlatform.webVpnUrl(route.path))
+        mutableStateOf(SportsPlatform.directUrl(route.path))
     }
-    var direct by remember(route.path) {
+    var entry by remember(route.path) {
         mutableStateOf(SportsPlatform.directUrl(route.path))
     }
 
@@ -102,6 +105,36 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
             if (delayMs > 0) delay(delayMs)
             status = "正在打开体育平台…"
             controller.load(target)
+        }
+    }
+
+    /**
+     * Android 的 switchToWebVpn：先打开 WEBVPN_LOGIN 让网关把 ticket 建起来，
+     * 再打被包了一层的目标。iOS 之前直接打 wrap 后的目标，跳过了建票据这一步。
+     * 这里只负责打开网关登录页，目标页交给 onPageFinished 里那一段接着打，
+     * 免得网关跳到 CAS 登录页时被定时任务打断。
+     */
+    fun switchToWebVpn(reason: String) {
+        if (usedWebVpnFallback) return
+        usedWebVpnFallback = true
+        status = reason
+        target = if (SportsPlatform.isWebVpn(entry)) entry else SportsPlatform.wrap(entry)
+        targetLoaded = false
+        targetReloads = 0
+        targetRequested = false
+        controller.load(SportsPlatform.WEBVPN_LOGIN)
+    }
+
+    /**
+     * 校外直连内网 IP 时页面会一直卡在很低的进度而不报错（Android 用同一套 5 秒看门狗）。
+     * 5 秒内还没落到平台页就改走校园网关。
+     */
+    fun armDirectWatchdog() {
+        scope.launch {
+            delay(5_000L)
+            if (targetLoaded || sessionAccepted || usedWebVpnFallback) return@launch
+            if (SportsPlatform.isWebVpn(controller.currentUrl.orEmpty())) return@launch
+            switchToWebVpn("校园网直连响应慢，正在切换校园网关…")
         }
     }
 
@@ -144,24 +177,22 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
     LaunchedEffect(route) {
         AuthManager.injectSession(context)
         CookieBridge.flush()
-        // 和 Android 的 SportsWebActivity 一样，先问学校服务端下发的原版入口；
+        // 和 Android 的 loadDirect 一样，先问学校服务端下发的原版入口；
         // 之前 iOS 直接拿写死的 /mobile 拼 WebVPN，平台换入口后就会白屏。
         val resolved = runCatching {
             SportsPlatform.entryUrl(context, route.path, force = true)
         }.getOrDefault(SportsPlatform.directUrl(route.path))
-        target = when {
-            SportsPlatform.isWebVpn(resolved) -> resolved
-            resolved.startsWith("https://") -> resolved
-            else -> SportsPlatform.wrap(resolved)
-        }
-        direct = resolved.takeIf { !SportsPlatform.isWebVpn(it) }
-            ?: SportsPlatform.directUrl(route.path)
+        entry = resolved
+        // 直连地址原样打开，不再强行包成 WebVPN —— 这一步是「模仿安卓链路」的关键。
+        // 只有服务端下发的入口本身就是 WebVPN 时才直接用它。
+        target = resolved
         ready = true
         targetLoaded = false
         targetReloads = 0
         idleChecks = 0
         controller.load(target)
         targetRequested = true
+        if (!SportsPlatform.isWebVpn(resolved)) armDirectWatchdog()
     }
     DisposableEffect(controller) {
         // 左滑返回时先让网页退历史，和返回按钮保持一致。
@@ -191,32 +222,40 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
             // 平台把路由换成不含 /mobile 之后，正确的平台页面也会被当成「还没进去」，
             // 抓取代码一次都不跑，诊断里永远只有一句「无 token」。
             else -> {
-                targetLoaded = true
-                idleChecks = 0
-                status = "正在读取平台登录态…"
-                captureSession(
-                    // 每次页面加载都从头开始一轮抓取：用累计计数的话，
-                    // 前面几页把额度耗光，真正进到平台页反而一次都不抓了。
-                    controller, context, scope, 0, sessionAccepted,
-                    route, onBack, gatewayReloaded,
-                    onGatewayReload = {
-                        gatewayReloaded = true
-                        controller.reload()
-                    },
-                    onAccepted = {
-                        sessionAccepted = true
-                        status = "已连接体育平台"
-                    },
-                    onStatus = { status = it }
-                )
+                val platformPage = isSportsPlatformPage(url)
+                if (usedWebVpnFallback && !platformPage && targetReloads < 2) {
+                    // 刚切到网关时页面先落在门户首页，这不是平台页，
+                    // 和 Android 的 loadTarget 一样再打一次被包了的目标地址。
+                    targetReloads += 1
+                    targetLoaded = false
+                    targetRequested = false
+                    loadTarget()
+                } else {
+                    targetLoaded = true
+                    idleChecks = 0
+                    status = "正在读取平台登录态…"
+                    captureSession(
+                        // 每次页面加载都从头开始一轮抓取：用累计计数的话，
+                        // 前面几页把额度耗光，真正进到平台页反而一次都不抓了。
+                        controller, context, scope, 0, sessionAccepted,
+                        route, onBack, gatewayReloaded,
+                        onGatewayReload = {
+                            gatewayReloaded = true
+                            controller.reload()
+                        },
+                        onAccepted = {
+                            sessionAccepted = true
+                            status = "已连接体育平台"
+                        },
+                        onStatus = { status = it }
+                    )
+                }
             }
         }
     }
     controller.onPageError = { message ->
-        if (!usedDirectFallback) {
-            usedDirectFallback = true
-            status = "校园网关连不上，尝试校内直连…"
-            controller.load(direct)
+        if (!usedWebVpnFallback) {
+            switchToWebVpn("校园网直连不可用，正在切换校园网关…")
         } else {
             status = "网页打不开：$message"
         }
