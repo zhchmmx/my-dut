@@ -582,6 +582,46 @@ class IosWebController {
                 } catch (e0) { return ''; }
               }
 
+              // 安卓用 shouldInterceptRequest 把 mobile-server-config.js 整个换成
+              // 网关地址；iOS 拦不到响应，只能在配置对象上覆盖同名字段。
+              // 脚本 atDocumentStart 时页面还没加载配置文件，这里先占好变量名，
+              // 等页面脚本赋完值再把 BASE_URL 指到网关上（否则页面 XHR 全打到
+              // 202.118.65.138:8081，校外直接连不上，落到 /#/newLogin）。
+              var __idutVpnBase = vpnBase();
+              if (__idutVpnBase) {
+                var __idutConfig = {
+                  BASE_URL: __idutVpnBase + '/',
+                  BASE_URL2: __idutVpnBase + '/serviceGui/',
+                  BASE_URL_FTP: __idutVpnBase + '/image',
+                  BASE_URL_IMG: __idutVpnBase + '/image',
+                  VER_CODE: true,
+                  MOCK: false,
+                  COLLEGE: 'DLLG'
+                };
+                try {
+                  var existing = window.serverConfig;
+                  if (existing && typeof existing === 'object') {
+                    Object.keys(__idutConfig).forEach(function (k) { existing[k] = __idutConfig[k]; });
+                  } else {
+                    window.serverConfig = __idutConfig;
+                  }
+                } catch (eC) {}
+                // 页面自己那份配置文件稍后才执行，把它的赋值覆盖回去。
+                try {
+                  var stored = window.serverConfig;
+                  Object.defineProperty(window, 'serverConfig', {
+                    configurable: true,
+                    get: function () { return stored; },
+                    set: function (value) {
+                      stored = value && typeof value === 'object' ? value : {};
+                      Object.keys(__idutConfig).forEach(function (k) {
+                        try { stored[k] = __idutConfig[k]; } catch (eS) {}
+                      });
+                    }
+                  });
+                } catch (eD) {}
+              }
+
               try {
                 var originalOpen = XMLHttpRequest.prototype.open;
                 XMLHttpRequest.prototype.open = function (method, url) {

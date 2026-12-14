@@ -468,7 +468,7 @@ private fun captureSession(
                     Diagnostics.log(
                         context,
                         "网页内请求失败｜code=${inPage.code}｜abnormal=${inPage.abnormal}｜" +
-                            inPage.body.take(80)
+                            "base=${apiBase.take(90)}｜" + inPage.body.take(60)
                     )
                 }
                 // 302 = 网关不认这份会话。网页走一次完整跳转，CAS 会自动重新登录
@@ -527,15 +527,16 @@ private suspend fun fetchInPageProbe(
         if (userId.isNotBlank()) put("userId", userId)
         put("sign", SportsPlatform.sign(params))
     }.toString()
+    val requestUrl = apiBase.trimEnd('/') + "/extExercise/findExeRule"
     val raw = withTimeoutOrNull(40_000L) {
         suspendCancellableCoroutine<String?> { cont ->
-            controller.fetchInPage(apiBase.trimEnd('/') + "/extExercise/findExeRule", headersJson, body) { result ->
+            controller.fetchInPage(requestUrl, headersJson, body) { result ->
                 if (cont.isActive) cont.resume(result)
             }
         }
-    } ?: return InPageProbe(false, userId, -1, "", "网页内没有回包")
+    } ?: return InPageProbe(false, userId, -1, "", "网页内没有回包｜$requestUrl")
     val json = runCatching { JSONObject(raw) }.getOrNull()
-        ?: return InPageProbe(false, userId, -1, "", raw.take(80))
+        ?: return InPageProbe(false, userId, -1, "", raw.take(80) + "｜" + requestUrl)
     val code = json.optInt("code", -1)
     val abnormal = json.optString("abnormal").orEmpty()
     val text = json.optString("body").orEmpty()
