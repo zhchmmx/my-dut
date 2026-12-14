@@ -570,10 +570,15 @@ class IosWebController {
               window.__idutSportsAuth = window.__idutSportsAuth || {};
               try { window.__idutSportsAuth.userAgent = navigator.userAgent || ''; } catch (eua) {}
 
+              // 和 Android 的 captureNetworkAuth 一致：接口前缀从页面真实请求的 URL 里取，
+              // 不按 /mobile 猜。之前 baseOf 一律拼到 /mobilenew/，但 findExeRule 实际
+              // 挂在网关根下，拼错后每次探活都是 404 + abnormal=TIMEOUT。
               function baseOf(url) {
                 try {
                   var u = new URL(url, location.href);
                   var p = u.pathname || '/';
+                  var ex = p.indexOf('/extExercise');
+                  if (ex >= 0) { return u.origin + p.substring(0, ex + 1); }
                   var i = p.indexOf('/mobilenew');
                   if (i >= 0) { return u.origin + p.substring(0, i) + '/mobilenew/'; }
                   i = p.indexOf('/mobile');
@@ -629,7 +634,7 @@ class IosWebController {
                   args[1] = rewrite(url);
                   try {
                     this.__idutOpenUrl = args[1];
-                    window.__idutSportsAuth.url = String(args[1] || '');
+                    window.__idutSportsAuth.url = String(args[1] || '').split('#')[0].substring(0, 220);
                     window.__idutSportsAuth.base = baseOf(args[1]);
                     var uid = String(args[1] || '').match(/[?&]user[iI]d=([^&#]+)/);
                     if (uid && uid[1]) {
@@ -682,6 +687,8 @@ class IosWebController {
                         if (id) { window.__idutSportsAuth.userId = String(id); }
                         if (String(xhr.__idutOpenUrl || '').indexOf('/extExercise') >= 0) {
                           window.__idutSportsAuth.bodyKeys = Object.keys(payload).join(',');
+                          window.__idutSportsAuth.lastApiUrl =
+                            String(xhr.__idutOpenUrl || '').split('?')[0].substring(0, 200);
                         }
                       } catch (ignore4) {}
                     }

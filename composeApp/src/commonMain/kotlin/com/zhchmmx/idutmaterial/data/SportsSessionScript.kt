@@ -177,6 +177,8 @@ object SportsSessionScript {
             authStatus: Number(live.status || 0),
             authAbnormal: String(live.abnormal || ''),
             authBase: String(live.base || ''),
+            lastApiUrl: String(live.lastApiUrl || ''),
+            liveUrl: String(live.url || ''),
             localKeys: localKeys,
             sessionKeys: sessionKeys,
             hasNativeToken: !!(native && (native.token || native.authorization)),

@@ -398,6 +398,8 @@ private fun captureSession(
         val header = json?.optString("authHeader").orEmpty().ifBlank { "storage" }
         val userAgent = json?.optString("userAgent").orEmpty()
         val bodyKeys = json?.optString("bodyKeys").orEmpty()
+        // 页面真实发出去的接口地址：apiBase 是不是拼错了，看它一眼就知道。
+        val liveUrl = json?.optString("liveUrl").orEmpty()
         val probeDetail = json?.optString("authAbnormal").orEmpty()
         // 页面自己那发请求的状态码：302 说明连页面都被网关踢回登录页。
         val authStatus = json?.optInt("authStatus", 0) ?: 0
@@ -443,7 +445,8 @@ private fun captureSession(
                     context,
                     "探活失败｜token=$source($header)｜abnormal=${probeDetail.ifBlank { "无" }}｜" +
                         "body=${bodyKeys.ifBlank { "无" }}｜page=${authStatus}｜" +
-                        probe.detail.take(120)
+                        "req=${liveUrl.take(80)}｜base=${apiBase.take(70)}｜" +
+                        probe.detail.take(90)
                 )
                 // abnormal=TIMEOUT 是网关回的响应头，不是我们这边网络超时：同一秒里
                 // 页面自己的请求是 200，原生连接却被网关判超时。WKWebView 拦不到页面请求，
@@ -453,23 +456,30 @@ private fun captureSession(
                     val uid = userId.ifBlank {
                         AuthManager.studentNumber(context).orEmpty()
                     }
-                    val inPage = fetchInPageProbe(controller, apiBase, token, uid)
-                    if (inPage.passed) {
-                        SportsSessionStore.save(context, token, inPage.userId, apiBase, userAgent)
+                    var accepted = false
+                    for (base in pageBases(apiBase)) {
+                        val inPage = fetchInPageProbe(controller, base, token, uid)
+                        if (inPage.passed) {
+                            SportsSessionStore.save(context, token, inPage.userId, base, userAgent)
+                            Diagnostics.log(
+                                context,
+                                "网页内请求 PASS｜uid=${inPage.userId.ifBlank { "-" }}｜" +
+                                    "base=${base.take(70)}"
+                            )
+                            onAccepted()
+                            accepted = true
+                            break
+                        }
                         Diagnostics.log(
                             context,
-                            "网页内请求 PASS｜uid=${inPage.userId.ifBlank { "-" }}｜" +
-                                "原生=${probe.detail.take(60)}"
+                            "网页内请求失败｜code=${inPage.code}｜abnormal=${inPage.abnormal}｜" +
+                                "base=${base.take(90)}｜" + inPage.body.take(60)
                         )
-                        onAccepted()
+                    }
+                    if (accepted) {
                         if (route.loginMode) onBack()
                         return@launch
                     }
-                    Diagnostics.log(
-                        context,
-                        "网页内请求失败｜code=${inPage.code}｜abnormal=${inPage.abnormal}｜" +
-                            "base=${apiBase.take(90)}｜" + inPage.body.take(60)
-                    )
                 }
                 // 302 = 网关不认这份会话。网页走一次完整跳转，CAS 会自动重新登录
                 // 并把新票写回 WK；同步完再探一次。只自动来一次，避免无限刷新。
@@ -542,4 +552,17 @@ private suspend fun fetchInPageProbe(
     val text = json.optString("body").orEmpty()
     val status = runCatching { JSONObject(text).optString("status") }.getOrNull().orEmpty()
     return InPageProbe(status == "PASS", userId, code, abnormal, text)
+}
+
+/** 从页面真实请求前缀出发，依次试它自己、网关根、/mobile/、/mobilenew/。 */
+private fun pageBases(apiBase: String): List<String> {
+    val normalized = apiBase.trimEnd('/') + "/"
+    val root = when {
+        normalized.contains("/mobilenew/") ->
+            normalized.substringBefore("/mobilenew/").trimEnd('/') + "/"
+        normalized.contains("/mobile/") ->
+            normalized.substringBefore("/mobile/").trimEnd('/') + "/"
+        else -> normalized
+    }
+    return listOf(normalized, root, root + "mobile/", root + "mobilenew/").distinct()
 }
