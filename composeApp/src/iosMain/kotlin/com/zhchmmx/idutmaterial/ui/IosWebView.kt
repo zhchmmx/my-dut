@@ -573,7 +573,18 @@ class IosWebController {
               // 和 Android 的 captureNetworkAuth 一致：接口前缀从页面真实请求的 URL 里取，
               // 不按 /mobile 猜。之前 baseOf 一律拼到 /mobilenew/，但 findExeRule 实际
               // 挂在网关根下，拼错后每次探活都是 404 + abnormal=TIMEOUT。
+              // 网关自己的接口（/wengine-vpn/cookie、/cas/、/portal 等）不是平台接口。
+              // 之前只要带 Authorization 就记录 base，结果把网关根地址当成平台前缀，
+              // 探活全打到 https://webvpn.dlut.edu.cn//extExercise/... 去了。
+              function isPlatformApi(url) {
+                try {
+                  var p = new URL(url, location.href).pathname || '';
+                  return p.indexOf('/extExercise') >= 0 || p.indexOf('/mobile') >= 0;
+                } catch (e) { return false; }
+              }
+
               function baseOf(url) {
+                if (!isPlatformApi(url)) { return ''; }
                 try {
                   var u = new URL(url, location.href);
                   var p = u.pathname || '/';
@@ -634,8 +645,11 @@ class IosWebController {
                   args[1] = rewrite(url);
                   try {
                     this.__idutOpenUrl = args[1];
-                    window.__idutSportsAuth.url = String(args[1] || '').split('#')[0].substring(0, 220);
-                    window.__idutSportsAuth.base = baseOf(args[1]);
+                    var recordedBase = baseOf(args[1]);
+                    if (recordedBase) {
+                      window.__idutSportsAuth.url = String(args[1] || '').split('#')[0].substring(0, 220);
+                      window.__idutSportsAuth.base = recordedBase;
+                    }
                     var uid = String(args[1] || '').match(/[?&]user[iI]d=([^&#]+)/);
                     if (uid && uid[1]) {
                       window.__idutSportsAuth.userId = decodeURIComponent(uid[1]);
@@ -700,7 +714,10 @@ class IosWebController {
                         state.status = xhr.status;
                         state.abnormal = xhr.getResponseHeader('abnormal') || '';
                         state.responseAt = Date.now();
-                        if (xhr.responseURL) { state.base = baseOf(xhr.responseURL); }
+                        if (xhr.responseURL) {
+                          var rb = baseOf(xhr.responseURL);
+                          if (rb) { state.base = rb; }
+                        }
                       } catch (ignore2) {}
                     });
                   } catch (ignore3) {}
@@ -748,7 +765,8 @@ class IosWebController {
                             state.token = hv.replace(/^Bearer\s+/i, '');
                             state.at = Date.now();
                             state.url = url;
-                            state.base = baseOf(url);
+                            var fb = baseOf(url);
+                            if (fb) { state.base = fb; }
                           }
                         }
                         var bodyText = (init && init.body) ||
