@@ -528,7 +528,7 @@ private suspend fun fetchInPageProbe(
         put("sign", SportsPlatform.sign(params))
     }.toString()
     val raw = withTimeoutOrNull(40_000L) {
-        suspendCancellableCoroutine { cont ->
+        suspendCancellableCoroutine<String?> { cont ->
             controller.fetchInPage(apiBase.trimEnd('/') + "/extExercise/findExeRule", headersJson, body) { result ->
                 if (cont.isActive) cont.resume(result)
             }
