@@ -400,6 +400,8 @@ private fun captureSession(
         val bodyKeys = json?.optString("bodyKeys").orEmpty()
         // 页面真实发出去的接口地址：apiBase 是不是拼错了，看它一眼就知道。
         val liveUrl = json?.optString("liveUrl").orEmpty()
+        val recentApi = json?.optString("recentApi").orEmpty()
+        val configBase = json?.optString("configBase").orEmpty()
         val probeDetail = json?.optString("authAbnormal").orEmpty()
         // 页面自己那发请求的状态码：302 说明连页面都被网关踢回登录页。
         val authStatus = json?.optInt("authStatus", 0) ?: 0
@@ -445,8 +447,12 @@ private fun captureSession(
                     context,
                     "探活失败｜token=$source($header)｜abnormal=${probeDetail.ifBlank { "无" }}｜" +
                         "body=${bodyKeys.ifBlank { "无" }}｜page=${authStatus}｜" +
-                        "req=${liveUrl.take(80)}｜base=${apiBase.take(70)}｜" +
-                        probe.detail.take(90)
+                        "cfg=${configBase.take(70)}｜api=${recentApi.take(220)}"
+                )
+                Diagnostics.log(
+                    context,
+                    "探活详情｜req=${shortPathOf(liveUrl)}｜base=${shortPathOf(apiBase)}｜" +
+                        probe.detail.take(110)
                 )
                 // abnormal=TIMEOUT 是网关回的响应头，不是我们这边网络超时：同一秒里
                 // 页面自己的请求是 200，原生连接却被网关判超时。WKWebView 拦不到页面请求，
@@ -473,7 +479,7 @@ private fun captureSession(
                         Diagnostics.log(
                             context,
                             "网页内请求失败｜code=${inPage.code}｜abnormal=${inPage.abnormal}｜" +
-                                "base=${base.take(90)}｜" + inPage.body.take(60)
+                                "base=${shortPathOf(base)}｜" + inPage.body.take(60)
                         )
                     }
                     if (accepted) {
@@ -564,5 +570,20 @@ private fun pageBases(apiBase: String): List<String> {
             normalized.substringBefore("/mobile/").trimEnd('/') + "/"
         else -> normalized
     }
-    return listOf(normalized, root, root + "mobile/", root + "mobilenew/").distinct()
+    return listOf(
+        normalized,
+        root,
+        root + "mobile/",
+        root + "mobilenew/",
+        root + "serviceGui/"
+    ).distinct()
+}
+
+/** 去掉网关包装前缀，诊断里只留平台自己的路径。 */
+private fun shortPathOf(url: String): String {
+    val path = url.substringAfter("://", url)
+    val idx = path.indexOf("/", path.indexOf("/") + 1)
+    val rest = if (idx >= 0) path.substring(idx) else path
+    val m = Regex("^/(https?-[0-9]+)/([0-9a-f]{32,})(/.*)?$", RegexOption.IGNORE_CASE).find(rest)
+    return if (m != null) (m.groupValues[3].ifBlank { "/" }) else rest
 }

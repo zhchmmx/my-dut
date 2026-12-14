@@ -583,6 +583,16 @@ class IosWebController {
                 } catch (e) { return false; }
               }
 
+              // 去掉网关包装前缀，只留平台自己的路径，诊断里直接能读。
+              function shortPath(url) {
+                try {
+                  var p = new URL(url, location.href).pathname || '';
+                  var m = p.match(/^\/(https?-[0-9]+)\/([0-9a-f]+)(\/.*)?$/i);
+                  if (m) { return (m[3] || '/').substring(0, 120); }
+                  return p.substring(0, 120);
+                } catch (e) { return String(url || '').substring(0, 120); }
+              }
+
               function baseOf(url) {
                 if (!isPlatformApi(url)) { return ''; }
                 try {
@@ -712,6 +722,16 @@ class IosWebController {
                       try {
                         var state = window.__idutSportsAuth;
                         state.status = xhr.status;
+                        // 平台自己的接口调用到底打到哪、回来什么状态，
+                        // 这是判断「页面自己有没有登录成功」的唯一证据。
+                        try {
+                          var ou = String(xhr.__idutOpenUrl || '');
+                          if (ou.indexOf('/extExercise') >= 0) {
+                            var recent = state.recentApi || (state.recentApi = []);
+                            recent.push(shortPath(ou) + '@' + xhr.status);
+                            if (recent.length > 4) { recent.shift(); }
+                          }
+                        } catch (eR2) {}
                         state.abnormal = xhr.getResponseHeader('abnormal') || '';
                         state.responseAt = Date.now();
                         if (xhr.responseURL) {

@@ -316,7 +316,10 @@ object SportsRepository {
         val mobile = root + "mobile/"
         // 平台现在用的是 /mobilenew/ 路由；旧版本用 /mobile/，根路径也试一次。
         val mobileNew = root + "mobilenew/"
-        return listOf(normalized, root, mobile, mobileNew).distinct()
+        // 平台的接口有时挂在 /serviceGui/ 下（原版 mobile-server-config.js 里的 BASE_URL2），
+        // iOS 拿不到页面真实请求，只能多试一个。
+        val serviceGui = root + "serviceGui/"
+        return listOf(normalized, root, mobile, mobileNew, serviceGui).distinct()
     }
 
     /**

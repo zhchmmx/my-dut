@@ -178,6 +178,13 @@ object SportsSessionScript {
             authAbnormal: String(live.abnormal || ''),
             authBase: String(live.base || ''),
             lastApiUrl: String(live.lastApiUrl || ''),
+            recentApi: ((live.recentApi || []).join(' ')).substring(0, 400),
+            configBase: (function () {
+              try {
+                var c = window.serverConfig;
+                return c ? String(c.BASE_URL || '') : '';
+              } catch (eCfg) { return ''; }
+            })(),
             liveUrl: String(live.url || ''),
             localKeys: localKeys,
             sessionKeys: sessionKeys,
