@@ -226,33 +226,29 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
             // 抓取代码一次都不跑，诊断里永远只有一句「无 token」。
             else -> {
                 val platformPage = isSportsPlatformPage(url)
-                if (usedWebVpnFallback && !platformPage && targetReloads < 2) {
-                    // 刚切到网关时页面先落在门户首页，这不是平台页，
-                    // 和 Android 的 loadTarget 一样再打一次被包了的目标地址。
-                    targetReloads += 1
-                    targetLoaded = false
-                    targetRequested = false
-                    loadTarget()
-                } else {
-                    targetLoaded = true
-                    idleChecks = 0
-                    status = "正在读取平台登录态…"
-                    captureSession(
-                        // 每次页面加载都从头开始一轮抓取：用累计计数的话，
-                        // 前面几页把额度耗光，真正进到平台页反而一次都不抓了。
-                        controller, context, scope, 0, sessionAccepted,
-                        route, onBack, gatewayReloaded,
-                        onGatewayReload = {
-                            gatewayReloaded = true
-                            controller.reload()
-                        },
-                        onAccepted = {
-                            sessionAccepted = true
-                            status = "已连接体育平台"
-                        },
-                        onStatus = { status = it }
-                    )
+                if (!platformPage) {
+                    // /cas/mobileCheckJump、网关门户这类中间页，不要抓：
+                    // 它们的 URL 会被当成平台前缀，且此时页面自己的接口还没跑起来。
+                    status = "正在跳转到体育平台…"
+                    controller.clearLiveAuth()
+                    return@onPageFinished
                 }
+                targetLoaded = true
+                idleChecks = 0
+                status = "正在读取平台登录态…"
+                captureSession(
+                    controller, context, scope, 0, sessionAccepted,
+                    route, onBack, gatewayReloaded,
+                    onGatewayReload = {
+                        gatewayReloaded = true
+                        controller.reload()
+                    },
+                    onAccepted = {
+                        sessionAccepted = true
+                        status = "已连接体育平台"
+                    },
+                    onStatus = { status = it }
+                )
             }
         }
     }
@@ -402,6 +398,7 @@ private fun captureSession(
         val liveUrl = json?.optString("liveUrl").orEmpty()
         val recentApi = json?.optString("recentApi").orEmpty()
         val configBase = json?.optString("configBase").orEmpty()
+        val liveAt = json?.optLong("authAt", 0L) ?: 0L
         val probeDetail = json?.optString("authAbnormal").orEmpty()
         // 页面自己那发请求的状态码：302 说明连页面都被网关踢回登录页。
         val authStatus = json?.optInt("authStatus", 0) ?: 0
@@ -429,6 +426,20 @@ private fun captureSession(
             return@evaluate
         }
         scope.launch {
+            if (liveAt == 0L) {
+                // 只有 localStorage 里的旧 token、页面自己的接口还没发出来时，
+                // 不要立刻探活：那用的是上一轮的前缀和 ticket，必失败。
+                // 等 3 秒让页面跑起来，下一轮就能拿到 live token 和真实接口地址。
+                if (attempt < 12) {
+                    delay(3_000L)
+                    captureSession(
+                        controller, context, scope, attempt + 1, alreadyAccepted,
+                        route, onBack, gatewayReloaded, onGatewayReload, onAccepted, onStatus
+                    )
+                    return@launch
+                }
+                Diagnostics.log(context, "页面自己没发出带 token 的接口请求｜api=${recentApi.take(160)}")
+            }
             // WKWebView 的 Cookie 在 WebKit 自己的存储里，先同步到 HTTP 层，
             // 否则探活请求会拿着空 Cookie 去访问平台。
             CookieBridge.syncFromPlatform()

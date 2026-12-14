@@ -302,6 +302,14 @@ class IosWebController {
         }
     }
 
+    /** 跳到中间页时清掉上一轮抓到的 token/前缀，免得拿上一页的地址去探活。 */
+    internal fun clearLiveAuth() {
+        webView?.evaluateJavaScript(
+            "try { window.__idutSportsAuth = { userAgent: navigator.userAgent || '' }; } catch (e) {}",
+            completionHandler = null
+        )
+    }
+
     internal fun pageStarted(url: String?) {
         loading = true
         progress = 0.05f

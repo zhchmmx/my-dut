@@ -157,10 +157,16 @@ object SportsSessionScript {
               prefix = '/mobile/';
             }
           }
+          // 优先用当前页面 URL：落脚页就是 /mobilenew/，直接得到网关根 + mobilenew。
+          // live.base 只在它是平台接口时才采纳，且必须和当前页面在同一个包装前缀下，
+          // 否则 /cas/mobileCheckJump 之类的中间页会把前缀带偏。
           var apiBase = '';
           try { apiBase = location.origin + prefix; } catch (e7) {}
-          // 抓到的真实请求地址比按 pathname 猜更可靠。
-          if (live.base) { apiBase = String(live.base); }
+          if (live.base) {
+            var lb = String(live.base);
+            var sameTunnel = apiBase.indexOf('/http-8081/') < 0 || lb.indexOf('/http-8081/') >= 0;
+            if (sameTunnel) { apiBase = lb; }
+          }
           var localKeys = [];
           try { localKeys = Object.keys(local).slice(0, 40); } catch (e8) {}
           var sessionKeys = [];
