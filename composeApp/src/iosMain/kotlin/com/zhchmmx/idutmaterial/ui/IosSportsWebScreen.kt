@@ -48,6 +48,9 @@ import com.zhchmmx.idutmaterial.data.SportsSessionStore
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 
 /**
  * 体育平台专用 WebView（iOS）。
@@ -442,6 +445,32 @@ private fun captureSession(
                         "body=${bodyKeys.ifBlank { "无" }}｜page=${authStatus}｜" +
                         probe.detail.take(120)
                 )
+                // abnormal=TIMEOUT 是网关回的响应头，不是我们这边网络超时：同一秒里
+                // 页面自己的请求是 200，原生连接却被网关判超时。WKWebView 拦不到页面请求，
+                // 那就反过来——让页面替我们发这一发，同源、同 Cookie、同连接栈。
+                // 注意 abnormal=TIMEOUT 在 probe() 里也算 REJECTED，不能按 state 跳过。
+                run {
+                    val uid = userId.ifBlank {
+                        AuthManager.studentNumber(context).orEmpty()
+                    }
+                    val inPage = fetchInPageProbe(controller, apiBase, token, uid)
+                    if (inPage.passed) {
+                        SportsSessionStore.save(context, token, inPage.userId, apiBase, userAgent)
+                        Diagnostics.log(
+                            context,
+                            "网页内请求 PASS｜uid=${inPage.userId.ifBlank { "-" }}｜" +
+                                "原生=${probe.detail.take(60)}"
+                        )
+                        onAccepted()
+                        if (route.loginMode) onBack()
+                        return@launch
+                    }
+                    Diagnostics.log(
+                        context,
+                        "网页内请求失败｜code=${inPage.code}｜abnormal=${inPage.abnormal}｜" +
+                            inPage.body.take(80)
+                    )
+                }
                 // 302 = 网关不认这份会话。网页走一次完整跳转，CAS 会自动重新登录
                 // 并把新票写回 WK；同步完再探一次。只自动来一次，避免无限刷新。
                 val gatewayExpired = probe.detail.contains("302") || authStatus == 302
@@ -463,4 +492,53 @@ private fun captureSession(
             }
         }
     }
+}
+
+private class InPageProbe(
+    val passed: Boolean,
+    val userId: String,
+    val code: Int,
+    val abnormal: String,
+    val body: String
+)
+
+/**
+ * 让当前页面用 fetch 发一次 findExeRule，头和请求体与原生 post() 完全一致。
+ * 不带 Cookie 头（浏览器禁止手动设置，credentials:'include' 会自动带上），
+ * 也不带 User-Agent（WebKit 忽略，页面自己的 UA 就是抓到的那一个）。
+ */
+private suspend fun fetchInPageProbe(
+    controller: IosWebController,
+    apiBase: String,
+    token: String,
+    userId: String
+): InPageProbe {
+    val rawToken = token.trim().removePrefix("Bearer ").trim()
+    val headersJson = JSONObject().apply {
+        put("Content-Type", "application/json;charset=UTF-8")
+        put("Accept", "application/json, text/plain, */*")
+        put("X-Requested-With", "XMLHttpRequest")
+        put("Authorization", token.trim())
+        put("tokenMobile", rawToken)
+        put("token", rawToken)
+    }.toString()
+    val params = mapOf("userId" to userId)
+    val body = JSONObject().apply {
+        if (userId.isNotBlank()) put("userId", userId)
+        put("sign", SportsPlatform.sign(params))
+    }.toString()
+    val raw = withTimeoutOrNull(40_000L) {
+        suspendCancellableCoroutine { cont ->
+            controller.fetchInPage(apiBase.trimEnd('/') + "/extExercise/findExeRule", headersJson, body) { result ->
+                if (cont.isActive) cont.resume(result)
+            }
+        }
+    } ?: return InPageProbe(false, userId, -1, "", "网页内没有回包")
+    val json = runCatching { JSONObject(raw) }.getOrNull()
+        ?: return InPageProbe(false, userId, -1, "", raw.take(80))
+    val code = json.optInt("code", -1)
+    val abnormal = json.optString("abnormal").orEmpty()
+    val text = json.optString("body").orEmpty()
+    val status = runCatching { JSONObject(text).optString("status") }.getOrNull().orEmpty()
+    return InPageProbe(status == "PASS", userId, code, abnormal, text)
 }

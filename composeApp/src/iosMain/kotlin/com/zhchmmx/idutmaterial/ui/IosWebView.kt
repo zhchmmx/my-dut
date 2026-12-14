@@ -74,6 +74,7 @@ class IosWebController {
     private var uiDelegate: WKWebUIDelegate? = null
     private var geoHandler: WKGeoHandler? = null
     private var externalHandler: WKExternalHandler? = null
+    private var fetchHandler: WKFetchHandler? = null
 
     var desktop by mutableStateOf(false)
         private set
@@ -103,6 +104,9 @@ class IosWebController {
     private var onCardHost = false
     private var pageTimer: NSTimer? = null
     private var pendingUrl: String? = null
+
+    /** 网页内 fetch 的回包通道：idutFetch 消息 → 这里 → 等待中的调用方。 */
+    internal var fetchCallback: ((String?) -> Unit)? = null
 
     fun configure(
         desktop: Boolean,
@@ -152,6 +156,9 @@ class IosWebController {
         val external = WKExternalHandler(this)
         externalHandler = external
         config.userContentController.addScriptMessageHandler(external, name = "idutOpen")
+        val fetch = WKFetchHandler(this)
+        fetchHandler = fetch
+        config.userContentController.addScriptMessageHandler(fetch, name = "idutFetch")
         return config
     }
 
@@ -236,6 +243,62 @@ class IosWebController {
     fun evaluate(script: String, completion: ((String?) -> Unit)? = null) {
         webView?.evaluateJavaScript(script) { result, _ ->
             completion?.invoke(result as? String)
+        }
+    }
+
+    /**
+     * 让页面自己发一次 POST。WKWebView 没有 shouldInterceptRequest，原生请求和页面请求
+     * 走的不是同一条连接：网关对原生连接回 abnormal=TIMEOUT 时，页面自己的 XHR 却是 200。
+     * 这条路和平台前端完全同源、同 Cookie、同 TLS 栈，是最接近「页面能过我就能过」的办法。
+     *
+     * @param headersJson 已经序列化好的 JSON 对象字面量，不含 Cookie / Host / User-Agent
+     *   （浏览器会忽略或自己填）。回包经 idutFetch 消息回来，格式 {code, abnormal, body}。
+     */
+    fun fetchInPage(
+        url: String,
+        headersJson: String,
+        body: String,
+        completion: ((String?) -> Unit)
+    ) {
+        val view = webView ?: run { completion(null); return }
+        fetchCallback?.invoke(null)
+        fetchCallback = completion
+        val js = """
+            (function () {
+              try {
+                fetch(${jsQuote(url)}, {
+                  method: 'POST',
+                  headers: $headersJson,
+                  body: ${jsQuote(body)},
+                  credentials: 'include'
+                }).then(function (r) {
+                  var ab = '';
+                  try { ab = r.headers.get('abnormal') || ''; } catch (e1) {}
+                  return r.text().then(function (t) {
+                    window.webkit.messageHandlers.idutFetch.postMessage(
+                      JSON.stringify({ code: r.status, abnormal: ab, body: t })
+                    );
+                  });
+                }).catch(function (e2) {
+                  window.webkit.messageHandlers.idutFetch.postMessage(
+                    JSON.stringify({ code: -1, abnormal: '', body: String(e2) })
+                  );
+                });
+              } catch (e3) {
+                try {
+                  window.webkit.messageHandlers.idutFetch.postMessage(
+                    JSON.stringify({ code: -1, abnormal: '', body: String(e3) })
+                  );
+                } catch (e4) {}
+              }
+              return 'ok';
+            })();
+        """.trimIndent()
+        view.evaluateJavaScript(js) { _, error ->
+            if (error != null) {
+                fetchCallback = null
+                completion(null)
+            }
         }
     }
 
@@ -379,6 +442,8 @@ class IosWebController {
         uiDelegate = null
         geoHandler = null
         externalHandler = null
+        fetchHandler = null
+        fetchCallback = null
     }
 
     companion object {
@@ -779,6 +844,40 @@ private class WKWebUIDelegate(
             webView.loadRequest(forNavigationAction.request)
         }
         return null
+    }
+}
+
+/** 把字符串包成 JS 字面量，给 evaluateJavaScript 拼脚本用。 */
+internal fun jsQuote(value: String): String {
+    val sb = StringBuilder(value.length + 2)
+    sb.append('"')
+    for (ch in value) {
+        when (ch) {
+            '"' -> sb.append("\\\"")
+            '\\' -> sb.append("\\\\")
+            '\n' -> sb.append("\\n")
+            '\r' -> sb.append("\\r")
+            '\t' -> sb.append("\\t")
+            else -> if (ch.code < 0x20) sb.append("\\u%04x".format(ch.code)) else sb.append(ch)
+        }
+    }
+    sb.append('"')
+    return sb.toString()
+}
+
+private class WKFetchHandler(
+    private val controller: IosWebController
+) : NSObject(), WKScriptMessageHandlerProtocol {
+
+    override fun userContentController(
+        userContentController: WKUserContentController,
+        didReceiveScriptMessage: WKScriptMessage
+    ) {
+        if (didReceiveScriptMessage.name != "idutFetch") return
+        val raw = didReceiveScriptMessage.body as? String ?: return
+        val callback = controller.fetchCallback ?: return
+        controller.fetchCallback = null
+        callback(raw)
     }
 }
 

@@ -597,7 +597,9 @@ object SportsRepository {
             val abnormal = r.headers["abnormal"]
             if (abnormal == "TIMEOUT") {
                 val hint = if (r.body.trimStart().startsWith("<")) htmlHint(r.body) else r.body.take(80)
-                throw SportsAuthExpiredException(true, "abnormal=TIMEOUT｜$hint")
+                // 带上状态码：这是网关自己回的 abnormal 头，不是客户端超时，
+                // 状态码能看出网关是把它当上游超时（504）还是会话问题。
+                throw SportsAuthExpiredException(true, "abnormal=TIMEOUT｜HTTP ${r.code}｜$hint")
             }
 
             val code = r.code
