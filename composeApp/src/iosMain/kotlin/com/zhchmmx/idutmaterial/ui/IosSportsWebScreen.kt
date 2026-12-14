@@ -231,24 +231,24 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
                     // 它们的 URL 会被当成平台前缀，且此时页面自己的接口还没跑起来。
                     status = "正在跳转到体育平台…"
                     controller.clearLiveAuth()
-                    return@onPageFinished
+                } else {
+                    targetLoaded = true
+                    idleChecks = 0
+                    status = "正在读取平台登录态…"
+                    captureSession(
+                        controller, context, scope, 0, sessionAccepted,
+                        route, onBack, gatewayReloaded,
+                        onGatewayReload = {
+                            gatewayReloaded = true
+                            controller.reload()
+                        },
+                        onAccepted = {
+                            sessionAccepted = true
+                            status = "已连接体育平台"
+                        },
+                        onStatus = { status = it }
+                    )
                 }
-                targetLoaded = true
-                idleChecks = 0
-                status = "正在读取平台登录态…"
-                captureSession(
-                    controller, context, scope, 0, sessionAccepted,
-                    route, onBack, gatewayReloaded,
-                    onGatewayReload = {
-                        gatewayReloaded = true
-                        controller.reload()
-                    },
-                    onAccepted = {
-                        sessionAccepted = true
-                        status = "已连接体育平台"
-                    },
-                    onStatus = { status = it }
-                )
             }
         }
     }
