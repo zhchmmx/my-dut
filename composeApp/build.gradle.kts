@@ -86,9 +86,9 @@ android {
         applicationId = "com.zhchmmx.idutmaterial"
         minSdk = 26
         targetSdk = 34
-        // 1.9.1 正式版；必须高于 1.9.0 的 10900，保证可覆盖升级。
-        versionCode = 10901
-        versionName = "1.9.1"
+        // 1.9.2 正式版；高于 1.9.1 的 10901，保证可覆盖升级。
+        versionCode = 10902
+        versionName = "1.9.2"
     }
 
     signingConfigs {
