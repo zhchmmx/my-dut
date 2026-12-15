@@ -16,10 +16,11 @@ kotlin {
     }
 
     // 只需要 Android + iOS 两类 target。
+    // Compose Multiplatform 1.12 起不再发布 iosX64（Intel 模拟器）产物，
+    // 保留它会直接解析失败。真机 + Apple Silicon 模拟器足够。
     listOf(
         iosArm64(),
-        iosSimulatorArm64(),
-        iosX64()
+        iosSimulatorArm64()
     ).forEach { target ->
         target.binaries.framework {
             baseName = "ComposeApp"
@@ -69,7 +70,7 @@ kotlin {
             dependencies {
                 implementation("org.robolectric:robolectric:4.14.1")
                 implementation("androidx.test:core:1.6.1")
-                implementation("androidx.compose.ui:ui-test-junit4:1.8.2")
+                implementation("androidx.compose.ui:ui-test-junit4:1.12.2")
                 implementation("androidx.activity:activity-compose:1.9.0")
                 implementation("androidx.startup:startup-runtime:1.1.1")
             }
@@ -79,16 +80,16 @@ kotlin {
 
 android {
     namespace = "com.zhchmmx.idutmaterial"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         // 与正式版同包名，预览版覆盖安装后仍能继续升级到正式版。
         applicationId = "com.zhchmmx.idutmaterial"
         minSdk = 26
         targetSdk = 34
-        // 1.9.2 正式版；高于 1.9.1 的 10901，保证可覆盖升级。
-        versionCode = 10902
-        versionName = "1.9.2"
+        // 工具链升级后的测试版；只有版本号和构建配置变化，业务代码零改动。
+        versionCode = 10903
+        versionName = "1.9.3-test"
     }
 
     signingConfigs {
