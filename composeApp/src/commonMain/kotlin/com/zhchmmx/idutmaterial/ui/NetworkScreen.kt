@@ -22,7 +22,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import com.zhchmmx.idutmaterial.ui.theme.AppCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -35,7 +35,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +52,7 @@ import com.zhchmmx.idutmaterial.data.NetworkRepository
 import com.zhchmmx.idutmaterial.compat.Locale
 import kotlin.math.abs
 import kotlin.math.roundToLong
+import com.zhchmmx.idutmaterial.ui.theme.appWindowColor
 
 sealed interface NetworkUiState {
     data object Loading : NetworkUiState
@@ -95,8 +96,10 @@ fun NetworkScreen(
     onNetPay: () -> Unit
 ) {
     Scaffold(
+        containerColor = appWindowColor(),
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
-            TopAppBar(
+            AppTopBar(
                 title = { Text("网络自助") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -166,7 +169,7 @@ private fun NetworkContent(
         modifier = modifier.padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Card(
+        AppCard(
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -216,7 +219,7 @@ private fun NetworkContent(
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Card(
+            AppCard(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f)
@@ -233,7 +236,7 @@ private fun NetworkContent(
                     )
                 }
             }
-            Card(
+            AppCard(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f)
@@ -261,7 +264,7 @@ private fun NetworkContent(
             status.feeOutYuan?.let { add("本周期消费" to "¥$it") }
         }
         if (detailRows.isNotEmpty()) {
-            Card(
+            AppCard(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f)

@@ -22,7 +22,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +51,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
+import com.zhchmmx.idutmaterial.ui.theme.appWindowColor
 
 /**
  * 体育平台专用 WebView（iOS）。
@@ -274,9 +275,11 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
     }
 
     Scaffold(
+        containerColor = appWindowColor(),
+        contentColor = MaterialTheme.colorScheme.onBackground,
         modifier = Modifier.statusBarsPadding(),
         topBar = {
-            TopAppBar(
+            AppTopBar(
                 title = { Text(route.title) },
                 windowInsets = WindowInsets(0, 0, 0, 0),
                 navigationIcon = {

@@ -29,6 +29,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import com.zhchmmx.idutmaterial.ui.theme.appWindowColor
 
 /**
  * 原生成绩页：用当前教务登录态从培养方案读取已修课程，再渲染成 Material 列表。
@@ -48,7 +49,8 @@ class GradeActivity : ComponentActivity() {
             IdutTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                    color = appWindowColor(),
+                    contentColor = MaterialTheme.colorScheme.onBackground
                 ) {
                     GradeScreen(
                         state = state,

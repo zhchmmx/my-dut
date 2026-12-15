@@ -12,7 +12,7 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
+import com.zhchmmx.idutmaterial.ui.theme.AppNavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -49,6 +49,7 @@ import com.zhchmmx.idutmaterial.data.platformSupportsSilentUpdate
 import com.zhchmmx.idutmaterial.ui.theme.AppBackground
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.zhchmmx.idutmaterial.ui.theme.appWindowColor
 
 /** 页面跳转的平台桥：Android 走原版 Activity intent，iOS 走共享路由栈。 */
 expect class Navigator {
@@ -170,9 +171,10 @@ fun AppRoot(navigator: Navigator, startTab: Int = 0) {
     val openLogin: () -> Unit = { navigator.openLogin() }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = appWindowColor(),
+        contentColor = MaterialTheme.colorScheme.onBackground,
         bottomBar = {
-            NavigationBar(
+            AppNavigationBar(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer
             ) {
                 NavigationBarItem(

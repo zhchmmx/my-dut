@@ -45,6 +45,9 @@ kotlin {
             implementation("com.russhwolf:multiplatform-settings-no-arg:1.3.0")
             implementation("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.9.0")
             implementation("sh.calvin.reorderable:reorderable:3.1.0")
+            // 液态玻璃外壳（Haze 2 Glass）。所有 artifact 必须同版本，版本锁死避免 experimental API 变动
+            implementation("dev.chrisbanes.haze:haze:2.2.0")
+            implementation("dev.chrisbanes.haze:haze-glass:2.2.0")
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
@@ -88,9 +91,9 @@ android {
         applicationId = "com.zhchmmx.idutmaterial"
         minSdk = 26
         targetSdk = 34
-        // 工具链升级后的测试版；只有版本号和构建配置变化，业务代码零改动。
-        versionCode = 10903
-        versionName = "1.9.3-test"
+        // 双主题（Material / 液态玻璃）测试版。
+        versionCode = 10904
+        versionName = "1.9.4-test"
     }
 
     signingConfigs {

@@ -27,6 +27,12 @@ enum class AccentColor(val label: String, val argb: Long) {
     CUSTOM("自定义", 0L)
 }
 
+/** 界面外壳风格。MATERIAL 走原来的 Material 3 组件，LIQUID_GLASS 走 Haze 玻璃外壳。 */
+enum class UiStyle(val label: String) {
+    MATERIAL("Material"),
+    LIQUID_GLASS("液态玻璃")
+}
+
 enum class BackgroundStyle(val label: String) {
     NONE("无"),
     PATTERN("花纹"),
@@ -40,6 +46,7 @@ enum class PatternStyle(val label: String) {
 
 data class Appearance(
     val mode: ThemeMode = ThemeMode.SYSTEM,
+    val uiStyle: UiStyle = UiStyle.MATERIAL,
     val accent: AccentColor = AccentColor.WALLPAPER,
     val style: BackgroundStyle = BackgroundStyle.NONE,
     val pattern: PatternStyle = PatternStyle.MAGNOLIA,
@@ -64,6 +71,7 @@ object AppearanceStore {
 
     private const val PREFS = "appearance"
     private const val KEY_MODE = "theme_mode"
+    private const val KEY_UI_STYLE = "ui_style"
     private const val KEY_ACCENT = "accent"
     private const val KEY_STYLE = "bg_style"
     private const val KEY_PATTERN = "bg_pattern"
@@ -114,6 +122,7 @@ object AppearanceStore {
         )
         return Appearance(
             mode = enumOf(prefs.getString(KEY_MODE, null), ThemeMode.entries.toTypedArray(), ThemeMode.SYSTEM),
+            uiStyle = enumOf(prefs.getString(KEY_UI_STYLE, null), UiStyle.entries.toTypedArray(), UiStyle.MATERIAL),
             accent = if (!com.zhchmmx.idutmaterial.compat.supportsWallpaperAccent &&
                 rawAccent == AccentColor.WALLPAPER
             ) {
@@ -139,6 +148,7 @@ object AppearanceStore {
     private fun persist(context: Context, value: Appearance) {
         context.getSharedPreferences(PREFS, 0).edit()
             .putString(KEY_MODE, value.mode.name)
+            .putString(KEY_UI_STYLE, value.uiStyle.name)
             .putString(KEY_ACCENT, value.accent.name)
             .putString(KEY_STYLE, value.style.name)
             .putString(KEY_PATTERN, value.pattern.name)

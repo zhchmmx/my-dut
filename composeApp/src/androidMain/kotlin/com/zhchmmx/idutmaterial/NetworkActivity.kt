@@ -27,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.zhchmmx.idutmaterial.ui.theme.appWindowColor
 
 /**
  * 原生网络自助页：显示本月已用流量、剩余流量和网费余额。
@@ -50,7 +51,8 @@ class NetworkActivity : ComponentActivity() {
             IdutTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                    color = appWindowColor(),
+                    contentColor = MaterialTheme.colorScheme.onBackground
                 ) {
                     NetworkScreen(
                         campus = campus,

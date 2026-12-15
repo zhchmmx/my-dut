@@ -49,7 +49,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.TopAppBar
+import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhchmmx.idutmaterial.data.ScheduleRepository
 import com.zhchmmx.idutmaterial.compat.LocalDate
+import com.zhchmmx.idutmaterial.ui.theme.appWindowColor
 
 sealed interface ScheduleUiState {
     data object Loading : ScheduleUiState
@@ -94,8 +95,10 @@ fun ScheduleScreen(
     onLogin: () -> Unit
 ) {
     Scaffold(
+        containerColor = appWindowColor(),
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
-            TopAppBar(
+            AppTopBar(
                 title = { Text("我的课表") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

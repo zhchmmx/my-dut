@@ -40,7 +40,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +60,7 @@ import com.zhchmmx.idutmaterial.data.OfficialServiceStore
 import com.zhchmmx.idutmaterial.compat.SimpleDateFormat
 import com.zhchmmx.idutmaterial.compat.Date
 import com.zhchmmx.idutmaterial.compat.Locale
+import com.zhchmmx.idutmaterial.ui.theme.appWindowColor
 
 sealed interface AllServicesUiState {
     data object Loading : AllServicesUiState
@@ -90,8 +91,10 @@ fun AllServicesScreen(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     Scaffold(
+        containerColor = appWindowColor(),
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
-            TopAppBar(
+            AppTopBar(
                 title = { Text("全部服务") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

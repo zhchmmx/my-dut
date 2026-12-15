@@ -19,7 +19,7 @@ import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import com.zhchmmx.idutmaterial.ui.theme.AppCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,7 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +47,7 @@ import com.zhchmmx.idutmaterial.ui.theme.IdutTheme
 import com.zhchmmx.idutmaterial.web.WebActivity
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import com.zhchmmx.idutmaterial.ui.theme.appWindowColor
 
 /**
  * 智慧学工入口：原版 iDUT 从服务端应用列表拿实际地址，再按 websso/proxy 追加登录参数。
@@ -151,8 +152,10 @@ private fun SmartXuegongScreen(
     onLogin: () -> Unit
 ) {
     Scaffold(
+        containerColor = appWindowColor(),
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
-            TopAppBar(
+            AppTopBar(
                 title = { Text("智慧学工") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -179,7 +182,7 @@ private fun SmartXuegongScreen(
                     fontWeight = FontWeight.Medium
                 )
             } else {
-                Card(
+                AppCard(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)

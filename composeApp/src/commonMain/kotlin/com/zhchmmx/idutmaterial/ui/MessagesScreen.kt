@@ -31,7 +31,7 @@ import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.ReceiptLong
-import androidx.compose.material3.Card
+import com.zhchmmx.idutmaterial.ui.theme.AppCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -337,7 +337,7 @@ private fun NotificationPermissionCard(onEnable: () -> Unit) {
 
 @Composable
 private fun MessageLoginCard(onLogin: () -> Unit) {
-    Card(
+    AppCard(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -406,7 +406,7 @@ private fun MessageCard(message: CampusMessage, onClick: () -> Unit) {
                 ?: "点击查看原文"
         }
     }
-    Card(
+    AppCard(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (message.isRead) {

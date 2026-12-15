@@ -30,7 +30,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
+import com.zhchmmx.idutmaterial.ui.theme.AppCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -43,7 +43,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -66,6 +66,7 @@ import com.zhchmmx.idutmaterial.data.ThanksRepository
 import com.zhchmmx.idutmaterial.data.ThanksResult
 import com.zhchmmx.idutmaterial.notification.ReminderScheduler
 import com.zhchmmx.idutmaterial.compat.openExternal
+import com.zhchmmx.idutmaterial.ui.theme.appWindowColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,8 +94,10 @@ fun SettingsScreen(onBack: () -> Unit) {
     }
 
     Scaffold(
+        containerColor = appWindowColor(),
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
-            TopAppBar(
+            AppTopBar(
                 title = { Text("设置") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -134,7 +137,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 )
             }
             item {
-                Card(
+                AppCard(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
@@ -190,7 +193,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 )
             }
             item {
-                Card(
+                AppCard(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
@@ -249,7 +252,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 )
             }
             item {
-                Card(
+                AppCard(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
@@ -319,7 +322,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 )
             }
             item {
-                Card(
+                AppCard(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
@@ -374,7 +377,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 )
             }
             item {
-                Card(
+                AppCard(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
@@ -394,7 +397,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
             item {
-                Card(
+                AppCard(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
@@ -554,7 +557,7 @@ private fun PermissionCard(
     onOpenNotificationSettings: () -> Unit,
     onOpenExactAlarmSettings: () -> Unit
 ) {
-    Card(
+    AppCard(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (notificationsAllowed && exactAlarmsAllowed) {

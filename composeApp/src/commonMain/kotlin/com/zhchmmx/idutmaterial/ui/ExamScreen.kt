@@ -19,7 +19,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import com.zhchmmx.idutmaterial.ui.theme.AppCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,7 +31,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zhchmmx.idutmaterial.data.ExamData
 import com.zhchmmx.idutmaterial.data.ExamRecord
+import com.zhchmmx.idutmaterial.ui.theme.appWindowColor
 
 sealed interface ExamUiState {
     data object Loading : ExamUiState
@@ -62,8 +63,10 @@ fun ExamScreen(
     onLogin: () -> Unit
 ) {
     Scaffold(
+        containerColor = appWindowColor(),
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
-            TopAppBar(
+            AppTopBar(
                 title = { Text("考试安排") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -172,7 +175,7 @@ private fun ExamContent(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Card(
+            AppCard(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
@@ -218,7 +221,7 @@ private fun ExamContent(
 
 @Composable
 private fun ExamCard(record: ExamRecord) {
-    Card(
+    AppCard(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow

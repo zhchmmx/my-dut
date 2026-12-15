@@ -23,6 +23,7 @@ import com.zhchmmx.idutmaterial.web.CardBalanceWebReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.zhchmmx.idutmaterial.ui.theme.appWindowColor
 
 /**
  * 原生玉兰卡页：默认显示 Material 余额卡，右上角可切到官方玉兰卡 H5。
@@ -42,7 +43,8 @@ class CardActivity : ComponentActivity() {
             IdutTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                    color = appWindowColor(),
+                    contentColor = MaterialTheme.colorScheme.onBackground
                 ) {
                     CardScreen(
                         state = state,

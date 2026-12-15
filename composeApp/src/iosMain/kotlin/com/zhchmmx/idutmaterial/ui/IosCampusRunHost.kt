@@ -23,7 +23,7 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import com.zhchmmx.idutmaterial.ui.theme.AppCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -34,7 +34,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,6 +61,7 @@ import com.zhchmmx.idutmaterial.data.SportsSessionStore
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import com.zhchmmx.idutmaterial.ui.theme.appWindowColor
 
 private data class IosCampusRunState(
     val hasSession: Boolean = false,
@@ -102,8 +103,10 @@ fun IosCampusRunHost(navigator: Navigator, onBack: () -> Unit) {
     )
 
     Scaffold(
+        containerColor = appWindowColor(),
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
-            TopAppBar(
+            AppTopBar(
                 title = { Text("校园跑") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -223,7 +226,7 @@ fun IosCampusRunHost(navigator: Navigator, onBack: () -> Unit) {
 
 @Composable
 private fun IosLoginCard(error: String?, onLogin: () -> Unit) {
-    Card(
+    AppCard(
         shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         modifier = Modifier.fillMaxWidth()
@@ -268,7 +271,7 @@ private fun IosRunStatusCard(snapshot: CampusRunSnapshot?, error: String?) {
     val dark = androidx.compose.foundation.isSystemInDarkTheme()
     val green = if (dark) Color(0xFF8BD99A) else Color(0xFF2E7D32)
     val greenContainer = if (dark) Color(0xFF1B3323) else Color(0xFFE7F4E8)
-    Card(
+    AppCard(
         shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = when {
@@ -394,7 +397,7 @@ private fun IosRunStatusCard(snapshot: CampusRunSnapshot?, error: String?) {
 @Composable
 private fun IosCountdownCard(snapshot: CampusRunSnapshot?) {
     val running = snapshot?.isRunning == true
-    Card(
+    AppCard(
         shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
@@ -444,7 +447,7 @@ private fun IosRunCountCard(snapshot: CampusRunSnapshot?) {
     val target = snapshot?.targetCount?.coerceAtLeast(1) ?: 30
     val done = snapshot?.completedCount
     val progress = if (done != null) (done.toFloat() / target).coerceIn(0f, 1f) else 0f
-    Card(
+    AppCard(
         shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f)
@@ -493,7 +496,7 @@ private fun IosRunCountCard(snapshot: CampusRunSnapshot?) {
 
 @Composable
 private fun IosBackgroundCard() {
-    Card(
+    AppCard(
         shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f)

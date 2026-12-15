@@ -25,7 +25,7 @@ import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import com.zhchmmx.idutmaterial.ui.theme.AppCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,7 +38,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhchmmx.idutmaterial.data.CardRepository
 import com.zhchmmx.idutmaterial.compat.Locale
+import com.zhchmmx.idutmaterial.ui.theme.appWindowColor
 
 /** 玉兰卡页是否显示「出示虚拟卡」按钮。 */
 private const val SHOW_VIRTUAL_CARD_ENTRY = false
@@ -82,8 +83,10 @@ fun CardScreen(
     onLogin: () -> Unit
 ) {
     Scaffold(
+        containerColor = appWindowColor(),
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
-            TopAppBar(
+            AppTopBar(
                 title = { Text("玉兰卡") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -233,7 +236,7 @@ private fun CardContent(
     val cardInk = scheme.onPrimaryContainer
 
     Column(modifier = modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
-        Card(
+        AppCard(
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = scheme.primaryContainer),
             modifier = Modifier.fillMaxWidth()

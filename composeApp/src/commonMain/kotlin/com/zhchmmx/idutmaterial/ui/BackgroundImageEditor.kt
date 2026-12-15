@@ -45,6 +45,7 @@ import androidx.compose.ui.window.Dialog
 import com.zhchmmx.idutmaterial.compat.edgeToEdgeDialogProperties
 import kotlin.math.min
 import kotlin.math.roundToInt
+import com.zhchmmx.idutmaterial.ui.theme.appWindowColor
 
 /**
  * 全屏背景图编辑器：单指拖动、双指缩放，可调模糊，还能叠一层首页骨架看最终效果。
@@ -77,7 +78,11 @@ fun BackgroundImageEditor(
         onDismissRequest = onCancel,
         properties = edgeToEdgeDialogProperties()
     ) {
-        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+        Surface(
+            color = appWindowColor(),
+            contentColor = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.fillMaxSize()
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()

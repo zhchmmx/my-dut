@@ -24,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import com.zhchmmx.idutmaterial.ui.theme.appWindowColor
 
 /**
  * 玉兰卡虚拟卡：出示自己的二维码给食堂机具扫。
@@ -49,7 +50,8 @@ class VirtualCardActivity : ComponentActivity() {
             IdutTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                    color = appWindowColor(),
+                    contentColor = MaterialTheme.colorScheme.onBackground
                 ) {
                     VirtualCardScreen(
                         state = state,

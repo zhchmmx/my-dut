@@ -31,7 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -61,6 +61,7 @@ import com.zhchmmx.idutmaterial.data.AuthManager
 import com.zhchmmx.idutmaterial.data.ModuleCatalog
 import com.zhchmmx.idutmaterial.data.SportsPlatform
 import com.zhchmmx.idutmaterial.notification.ReminderScheduler
+import com.zhchmmx.idutmaterial.ui.theme.appWindowColor
 
 /** iOS 共享路由栈：Android 用 Activity intent，iOS 在这里压栈/弹栈。 */
 sealed interface IosRoute {
@@ -351,9 +352,11 @@ private fun IosWebScreen(route: IosRoute.Web, onBack: () -> Unit) {
     }
 
     Scaffold(
+        containerColor = appWindowColor(),
+        contentColor = MaterialTheme.colorScheme.onBackground,
         modifier = Modifier.statusBarsPadding(),
         topBar = {
-            TopAppBar(
+            AppTopBar(
                 title = { Text(route.title) },
                 windowInsets = WindowInsets(0, 0, 0, 0),
                 navigationIcon = {

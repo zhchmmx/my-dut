@@ -14,7 +14,7 @@ import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import com.zhchmmx.idutmaterial.ui.theme.AppCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -24,7 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,6 +43,7 @@ import com.zhchmmx.idutmaterial.data.AuthManager
 import com.zhchmmx.idutmaterial.data.SchoolAppRepository
 import com.zhchmmx.idutmaterial.data.SportsPlatform
 import kotlinx.coroutines.withTimeoutOrNull
+import com.zhchmmx.idutmaterial.ui.theme.appWindowColor
 
 /** 智慧学工：与原版 SmartXuegongActivity 相同的解析-跳转流程与界面。 */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -91,8 +92,10 @@ fun SmartXuegongHost(navigator: Navigator, onBack: () -> Unit) {
     }
 
     Scaffold(
+        containerColor = appWindowColor(),
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
-            TopAppBar(
+            AppTopBar(
                 title = { Text("智慧学工") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -119,7 +122,7 @@ fun SmartXuegongHost(navigator: Navigator, onBack: () -> Unit) {
                     fontWeight = FontWeight.Medium
                 )
             } else {
-                Card(
+                AppCard(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)

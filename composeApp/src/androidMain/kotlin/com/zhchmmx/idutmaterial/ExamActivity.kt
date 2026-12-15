@@ -26,6 +26,7 @@ import com.zhchmmx.idutmaterial.ui.theme.IdutTheme
 import com.zhchmmx.idutmaterial.web.AcademicKind
 import com.zhchmmx.idutmaterial.web.AcademicLoadResult
 import com.zhchmmx.idutmaterial.web.AcademicWebReader
+import com.zhchmmx.idutmaterial.ui.theme.appWindowColor
 
 /**
  * 原生考试安排页：读取官方考试页面，按考试卡片展示时间、考场和座位。
@@ -45,7 +46,8 @@ class ExamActivity : ComponentActivity() {
             IdutTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                    color = appWindowColor(),
+                    contentColor = MaterialTheme.colorScheme.onBackground
                 ) {
                     ExamScreen(
                         state = state,

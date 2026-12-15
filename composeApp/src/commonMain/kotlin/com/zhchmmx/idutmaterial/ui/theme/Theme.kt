@@ -3,12 +3,16 @@ package com.zhchmmx.idutmaterial.ui.theme
 import com.zhchmmx.idutmaterial.compat.PlatformContext as Context
 import com.zhchmmx.idutmaterial.compat.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.lerp
@@ -19,6 +23,8 @@ import com.zhchmmx.idutmaterial.compat.dynamicScheme
 import com.zhchmmx.idutmaterial.data.AccentColor
 import com.zhchmmx.idutmaterial.data.AppearanceStore
 import com.zhchmmx.idutmaterial.data.ThemeMode
+import com.zhchmmx.idutmaterial.data.UiStyle
+import dev.chrisbanes.haze.rememberHazeState
 
 val DutBlue = Color(0xFF0056A6)
 val DutBlueDark = Color(0xFFA8C8FF)
@@ -97,11 +103,31 @@ fun IdutTheme(
         applySystemBars(context, dark, colorScheme.background.toArgb())
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = MaterialTheme.typography,
-        content = content
-    )
+    val glass = appearance.uiStyle == UiStyle.LIQUID_GLASS
+    val hazeState = rememberHazeState()
+
+    CompositionLocalProvider(
+        LocalUiStyle provides appearance.uiStyle,
+        LocalHazeState provides hazeState
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = MaterialTheme.typography
+        ) {
+            if (glass) {
+                // 底图就是折射源。内容层（zIndex 更高）在各页面里自己登记，
+                // 玻璃卡片只会看到比它低的那层，不会把自己折射进去。
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.fillMaxSize().glassSource(0f)) {
+                        GlassBackdrop(colorScheme, dark)
+                    }
+                    content()
+                }
+            } else {
+                content()
+            }
+        }
+    }
 }
 
 /** 用一个种子色替换主题里的主色系，其余沿用原来的中性色。 */

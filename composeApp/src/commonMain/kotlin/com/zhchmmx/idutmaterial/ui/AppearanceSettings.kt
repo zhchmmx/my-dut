@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
+import com.zhchmmx.idutmaterial.ui.theme.AppCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -53,6 +53,7 @@ import com.zhchmmx.idutmaterial.data.BackgroundImageStore
 import com.zhchmmx.idutmaterial.data.BackgroundStyle
 import com.zhchmmx.idutmaterial.data.PatternStyle
 import com.zhchmmx.idutmaterial.data.ThemeMode
+import com.zhchmmx.idutmaterial.data.UiStyle
 import com.zhchmmx.idutmaterial.ui.theme.BackgroundLayer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -93,7 +94,7 @@ fun AppearanceSettings(context: Context) {
         }
     }
 
-    Card(
+    AppCard(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
@@ -112,6 +113,26 @@ fun AppearanceSettings(context: Context) {
                     )
                 }
             }
+
+            Text("界面风格", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                UiStyle.entries.forEach { style ->
+                    FilterChip(
+                        selected = current.uiStyle == style,
+                        onClick = { AppearanceStore.update(context) { it.copy(uiStyle = style) } },
+                        label = { Text(style.label, fontSize = 12.sp) }
+                    )
+                }
+            }
+            Text(
+                if (current.uiStyle == UiStyle.LIQUID_GLASS) {
+                    "卡片、顶栏和底栏换成会折射背景的玻璃"
+                } else {
+                    "Material 3 的默认外观"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             Text("强调色", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             Row(
@@ -278,6 +299,7 @@ fun AppearanceSettings(context: Context) {
                         Appearance(
                             imagePath = it.imagePath,
                             mode = it.mode,
+                            uiStyle = it.uiStyle,
                             accent = if (com.zhchmmx.idutmaterial.compat.supportsWallpaperAccent) {
                                 AccentColor.WALLPAPER
                             } else {

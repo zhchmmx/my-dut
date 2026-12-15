@@ -28,6 +28,7 @@ import com.zhchmmx.idutmaterial.ui.AllServicesScreen
 import com.zhchmmx.idutmaterial.ui.AllServicesUiState
 import com.zhchmmx.idutmaterial.ui.theme.IdutTheme
 import kotlinx.coroutines.launch
+import com.zhchmmx.idutmaterial.ui.theme.appWindowColor
 
 /**
  * 独立于 ModuleCatalog 的“全部服务”页。
@@ -48,7 +49,8 @@ class AllServicesActivity : ComponentActivity(), Diagnosable {
             IdutTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                    color = appWindowColor(),
+                    contentColor = MaterialTheme.colorScheme.onBackground
                 ) {
                     AllServicesScreen(
                         state = state,

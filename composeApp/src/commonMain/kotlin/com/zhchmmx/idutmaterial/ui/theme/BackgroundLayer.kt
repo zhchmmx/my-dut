@@ -39,6 +39,22 @@ import kotlin.math.roundToInt
 fun AppBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val context = LocalContext.current
     val appearance = AppearanceStore.state(context).value
+
+    if (glassOn() && LocalHazeState.current != null) {
+        // 玻璃模式：底色交给主题那层渐变，这里只铺用户自己的壁纸，并把整层内容登记成
+        // 更高一级的折射源——底部导航栏在它外面，所以能折射到滚动的页面内容；
+        // 页面里的玻璃卡片只会看到底图那一层，不会把自己折射进去。
+        Box(modifier = modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize().glassSource(0f)) {
+                BackgroundLayer(appearance)
+            }
+            Box(modifier = Modifier.fillMaxSize().glassSource(1f)) {
+                content()
+            }
+        }
+        return
+    }
+
     // 必须自己铺一层不透明底色：底下的 Scaffold 是透明的，而窗口背景来自 XML 主题，
     // 系统暗色时会解析成深色。图片没盖满屏幕时就会露出这层"黑底"。
     Box(

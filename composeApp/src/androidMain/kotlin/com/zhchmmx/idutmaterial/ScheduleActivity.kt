@@ -21,6 +21,7 @@ import com.zhchmmx.idutmaterial.ui.theme.IdutTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.zhchmmx.idutmaterial.ui.theme.appWindowColor
 
 /**
  * 原生课表页：直接用 WebView 已登录的 Cookie 去教务系统抓 activities，
@@ -38,7 +39,8 @@ class ScheduleActivity : ComponentActivity() {
             IdutTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                    color = appWindowColor(),
+                    contentColor = MaterialTheme.colorScheme.onBackground
                 ) {
                     ScheduleScreen(
                         state = state,

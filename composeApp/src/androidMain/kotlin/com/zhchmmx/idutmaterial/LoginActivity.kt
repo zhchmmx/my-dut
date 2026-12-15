@@ -12,6 +12,7 @@ import com.zhchmmx.idutmaterial.data.LoginBus
 import com.zhchmmx.idutmaterial.data.ModuleCatalog
 import com.zhchmmx.idutmaterial.ui.LoginScreen
 import com.zhchmmx.idutmaterial.ui.theme.IdutTheme
+import com.zhchmmx.idutmaterial.ui.theme.appWindowColor
 
 class LoginActivity : ComponentActivity() {
 
@@ -22,7 +23,8 @@ class LoginActivity : ComponentActivity() {
             IdutTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                    color = appWindowColor(),
+                    contentColor = MaterialTheme.colorScheme.onBackground
                 ) {
                     LoginScreen(
                         onBack = { finish() },
