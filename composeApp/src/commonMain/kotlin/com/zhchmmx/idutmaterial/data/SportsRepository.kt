@@ -147,8 +147,9 @@ object SportsRepository {
                 } catch (e: Exception) {
                     lastError = e
                     attempts += "${shortBase(base)}｜${userId.ifBlank { "-" }}｜${reason(e)}"
-                    // 这个 base 明确拒绝 token，换 uid 也没用，直接试下一个 base。
-                    if (e is SportsAuthExpiredException && e.strong) break
+                    // 平台明确说会话过期 / 这个 base 明确拒绝 token：换 base 换 uid
+                    // 都是同一句回复，继续打只会被当成异常流量，直接收手。
+                    if (e is SportsAuthExpiredException && e.strong) break@candidates
                     delay(PROBE_GAP_MS)
                 }
             }
@@ -190,9 +191,15 @@ object SportsRepository {
                 val it = rule.keys()
                 while (it.hasNext()) add(it.next())
             }.take(12).joinToString(",")
-            throw SportsServerException(
-                "rule.status=${rule.optString("status")}｜msg=${rule.optString("msg").ifBlank { rule.optString("message") }}｜keys=$keys"
-            )
+            val msg = rule.optString("msg").ifBlank { rule.optString("message") }
+            val detail = "rule.status=${rule.optString("status")}｜msg=$msg｜keys=$keys"
+            // 平台原话是「您的会话已经过期，请重新登录」时，这是 token 失效，
+            // 不是接口故障：得按鉴权过期走（停下候选矩阵、回页面重抓新 token），
+            // 否则每个 base × userId 都会白打一发，还互相叠加成异常流量。
+            if (msg.contains("过期") || msg.contains("重新登录") || msg.contains("未登录")) {
+                throw SportsAuthExpiredException(true, detail)
+            }
+            throw SportsServerException(detail)
         }
 
         val isRun = rule.optString("isRun", "0") == "1" ||
@@ -352,7 +359,7 @@ object SportsRepository {
         val userIds = candidateUserIds(context, userId)
         var rejected = false
         val attempts = mutableListOf<String>()
-        for (base in candidateBases(apiBase)) {
+        bases@ for (base in candidateBases(apiBase)) {
             for (uid in userIds) {
                 val attempt = session.copy(apiBase = base, userId = uid)
                 try {
@@ -369,7 +376,21 @@ object SportsRepository {
                         return@withContext SportsProbe(SportsProbeState.OK, detail, base, uid)
                     }
                     // 能连通但业务上没通过，不能当成“已连接”。
-                    attempts += "${shortBase(base)}｜${uid.ifBlank { "-" }}｜status=$status"
+                    // 平台原话里带“过期 / 重新登录”＝ 手上这份 token 已作废，
+                    // 要让调用方去页面重登，而不是傻等下一轮。
+                    val msg = json.optString("msg").ifBlank { json.optString("message") }
+                    val expiredMsg = msg.contains("过期") ||
+                        msg.contains("重新登录") ||
+                        msg.contains("未登录")
+                    if (expiredMsg) {
+                        // 会话过期不是某个 base 写错了，换 base 换 uid 都是同一句回复，
+                        // 只会把平台的异常流量计数刷高，直接收手等重登。
+                        rejected = true
+                        attempts += "${shortBase(base)}｜${uid.ifBlank { "-" }}｜msg=$msg"
+                        break@bases
+                    }
+                    attempts += "${shortBase(base)}｜${uid.ifBlank { "-" }}｜" +
+                        "status=$status" + (if (msg.isNotBlank()) "｜msg=$msg" else "")
                 } catch (e: SportsAuthExpiredException) {
                     if (e.strong) rejected = true
                     attempts += "${shortBase(base)}｜${uid.ifBlank { "-" }}｜${reason(e)}"

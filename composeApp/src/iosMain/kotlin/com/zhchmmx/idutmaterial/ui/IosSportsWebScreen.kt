@@ -89,6 +89,8 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
     var gatewayReloaded by remember { mutableStateOf(false) }
     var pageLogs by remember { mutableStateOf(0) }
     var usedWebVpnFallback by remember { mutableStateOf(false) }
+    // 平台明确说会话过期后，最多自动重登两次；再多就交给用户手动点刷新。
+    var reloginReloads by remember { mutableStateOf(0) }
     val pollJob = remember { mutableStateOf<Job?>(null) }
 
     // 和 Android 的 loadDirect 一致：默认先走校内直连（202.118.65.138:8081）。
@@ -218,6 +220,10 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
             isSportsLoginPage(url) -> {
                 status = "请完成统一身份认证登录"
                 idleChecks = 0
+                // 页面回到 CAS / 网关登录页＝平台已经把上一轮 token 作废了，
+                // 这时候清掉旧记录是对的；等重登完成落到平台页会再抓一次新的。
+                controller.clearLiveAuth()
+                sessionAccepted = false
                 scheduleTargetCheck()
             }
 
@@ -229,17 +235,24 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
                 if (!platformPage) {
                     // /cas/mobileCheckJump、网关门户这类中间页，不要抓：
                     // 它们的 URL 会被当成平台前缀，且此时页面自己的接口还没跑起来。
+                    //
+                    // 但这里也不能清 live 记录：中间页往往紧跟着就跳回平台页，
+                    // 清掉等于把刚抓到的 token 和真实接口前缀扔掉，退化成拿
+                    // localStorage 里的旧 token 去探活，必然「登录已过期」。
                     status = "正在跳转到体育平台…"
-                    controller.clearLiveAuth()
                 } else {
                     targetLoaded = true
                     idleChecks = 0
                     status = "正在读取平台登录态…"
                     captureSession(
                         controller, context, scope, 0, sessionAccepted,
-                        route, onBack, gatewayReloaded,
+                        route, onBack, gatewayReloaded, reloginReloads,
                         onGatewayReload = {
                             gatewayReloaded = true
+                            controller.reload()
+                        },
+                        onReloginReload = {
+                            reloginReloads += 1
                             controller.reload()
                         },
                         onAccepted = {
@@ -374,11 +387,15 @@ private fun captureSession(
     route: IosRoute.SportsWeb,
     onBack: () -> Unit,
     gatewayReloaded: Boolean,
+    reloginReloads: Int,
     onGatewayReload: () -> Unit,
+    onReloginReload: () -> Unit,
     onAccepted: () -> Unit,
     onStatus: (String) -> Unit
 ) {
     if (alreadyAccepted) return
+    // 页面还没把带 token 的请求发出来时，只是在等，不当作失败：上限到就停手等用户刷新。
+    // 真正「平台拒绝且重登也救不回来」的收尾在下面的 expired 分支里做。
     if (attempt > 60) return
     // 抓不到 token 时只是在等页面把请求发出来，不能按「被平台拒绝」处理，
     // 更不能因此提前收手；只有真拿到 token 却没通过探活才提示。
@@ -420,7 +437,8 @@ private fun captureSession(
                 delay(1_500L)
                 captureSession(
                     controller, context, scope, attempt + 1, alreadyAccepted,
-                    route, onBack, gatewayReloaded, onGatewayReload, onAccepted, onStatus
+                    route, onBack, gatewayReloaded, reloginReloads,
+                    onGatewayReload, onReloginReload, onAccepted, onStatus
                 )
             }
             return@evaluate
@@ -434,7 +452,8 @@ private fun captureSession(
                     delay(3_000L)
                     captureSession(
                         controller, context, scope, attempt + 1, alreadyAccepted,
-                        route, onBack, gatewayReloaded, onGatewayReload, onAccepted, onStatus
+                        route, onBack, gatewayReloaded, reloginReloads,
+                        onGatewayReload, onReloginReload, onAccepted, onStatus
                     )
                     return@launch
                 }
@@ -507,14 +526,44 @@ private fun captureSession(
                     delay(6_000L)
                     captureSession(
                         controller, context, scope, attempt + 1, alreadyAccepted,
-                        route, onBack, true, onGatewayReload, onAccepted, onStatus
+                        route, onBack, true, reloginReloads,
+                        onGatewayReload, onReloginReload, onAccepted, onStatus
                     )
+                    return@launch
+                }
+                // 平台自己说「会话已经过期」＝ 手上这份 token 已经作废，页面再发也只会被拒。
+                // 对齐安卓的做法：清掉抓到的旧值，整页重新走一次 CAS（有票会自动过），
+                // 再抓新签发的 token。自动重登两次仍失败，就清掉本地会话退回
+                // 「登录体育平台」按钮，让用户手动重登——这是最后兜底。
+                val tokenExpired = probe.detail.contains("过期") ||
+                    probe.detail.contains("重新登录") ||
+                    probe.detail.contains("鉴权") ||
+                    probeDetail.contains("过期")
+                if (tokenExpired) {
+                    controller.clearLiveAuth()
+                    if (reloginReloads < 2) {
+                        onStatus("体育平台登录已过期，正在自动重新登录…（第 ${reloginReloads + 1} 次）")
+                        Diagnostics.log(context, "会话过期，触发自动重登｜第 ${reloginReloads + 1} 次")
+                        onReloginReload()
+                        delay(8_000L)
+                        captureSession(
+                            controller, context, scope, attempt + 1, alreadyAccepted,
+                            route, onBack, gatewayReloaded, reloginReloads + 1,
+                            onGatewayReload, onReloginReload, onAccepted, onStatus
+                        )
+                        return@launch
+                    }
+                    Diagnostics.log(context, "自动重登仍失败，退回手动登录")
+                    SportsSessionStore.clear(context)
+                    onStatus("体育平台登录已过期，请重新登录")
+                    onBack()
                     return@launch
                 }
                 delay(if (probe.state == SportsProbeState.REJECTED) 3_000L else 1_500L)
                 captureSession(
                     controller, context, scope, attempt + 1, alreadyAccepted,
-                    route, onBack, gatewayReloaded, onGatewayReload, onAccepted, onStatus
+                    route, onBack, gatewayReloaded, reloginReloads,
+                    onGatewayReload, onReloginReload, onAccepted, onStatus
                 )
             }
         }

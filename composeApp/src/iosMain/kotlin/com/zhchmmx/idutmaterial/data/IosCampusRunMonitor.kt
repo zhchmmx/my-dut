@@ -34,6 +34,8 @@ object IosCampusRunMonitor {
     private const val ACTIVE_INTERVAL_MS = 10_000L
     private const val IDLE_INTERVAL_MS = 30_000L
     private const val FINISHED_LINGER_MS = 2_500L
+    /** 平台连续几次判会话过期就认为本地 token 救不回来了。 */
+    private const val MAX_AUTH_FAILURES = 2
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var loopJob: Job? = null
@@ -43,6 +45,9 @@ object IosCampusRunMonitor {
 
     @kotlin.concurrent.Volatile
     private var screenVisible = false
+
+    /** 连续被平台判定登录态过期的次数；取数成功即清零。 */
+    private var authFailures = 0
 
     private val _snapshot = MutableStateFlow<CampusRunSnapshot?>(null)
     val snapshot: StateFlow<CampusRunSnapshot?> = _snapshot.asStateFlow()
@@ -80,6 +85,9 @@ object IosCampusRunMonitor {
         }
         if (!AppSettings.isCampusRunMonitoringEnabled(context)) return
         if (SportsSessionStore.get(context) == null) return
+        // 手动重登回来后会话是新抓的，这里一并把「有登录态」翻回 true，
+        // 否则页面还停在「登录体育平台」卡片上。
+        _hasSession.value = true
         SportsSessionStore.setMonitoring(context, true)
         _active.value = true
         IosLiveActivity.start()
@@ -176,6 +184,24 @@ object IosCampusRunMonitor {
                     finish(context)
                     return
                 }
+                // 平台自己说「会话已经过期」＝我们手里这份 token 已经作废，
+                // 后台没有页面可以重抓，只能退回「登录体育平台」按钮让用户重登。
+                // 连续两次才算，避免一次抖动就把会话清了。
+                if (e is SportsAuthExpiredException && e.strong) {
+                    authFailures += 1
+                    if (authFailures >= MAX_AUTH_FAILURES) {
+                        SportsSessionStore.clear(context)
+                        authFailures = 0
+                        _hasSession.value = false
+                        _error.value = "体育平台登录已过期，请重新登录"
+                        Diagnostics.log(context, "校园跑会话过期，已清空本地登录态待重登")
+                        finish(context)
+                        return
+                    }
+                    _error.value = "体育平台登录已过期，正在重试…"
+                } else {
+                    authFailures = 0
+                }
                 if (!screenVisible) {
                     finish(context)
                     return
@@ -184,6 +210,7 @@ object IosCampusRunMonitor {
                 continue
             }
 
+            authFailures = 0
             _snapshot.value = snapshot
             _error.value = null
             _hasSession.value = true
