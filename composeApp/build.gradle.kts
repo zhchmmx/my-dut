@@ -38,7 +38,8 @@ kotlin {
 
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
-            implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.2")
+            // 0.7 起 Clock 收回 Kotlin 标准库（kotlin.time.Clock），Compose 1.12 会传递到 0.7.1
+            implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.7.1")
             implementation("io.ktor:ktor-client-core:3.1.3")
             implementation("com.russhwolf:multiplatform-settings:1.3.0")
             implementation("com.russhwolf:multiplatform-settings-no-arg:1.3.0")

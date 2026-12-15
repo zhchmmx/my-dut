@@ -1,6 +1,6 @@
 package com.zhchmmx.idut.util
 
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlin.random.Random
 
 /** 当前墙钟毫秒（替代 System.currentTimeMillis）。 */

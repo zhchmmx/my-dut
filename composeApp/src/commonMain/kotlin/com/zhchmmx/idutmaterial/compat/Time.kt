@@ -1,6 +1,6 @@
 package com.zhchmmx.idutmaterial.compat
 
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.Instant as KInstant
 import kotlinx.datetime.LocalDate as KLocalDate
