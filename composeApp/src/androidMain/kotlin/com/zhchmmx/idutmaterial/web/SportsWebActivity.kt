@@ -364,6 +364,8 @@ class SportsWebActivity : ComponentActivity(), Diagnosable {
             WindowCompat.setDecorFitsSystemWindows(window, false)
             window.statusBarColor = Color.TRANSPARENT
             toolbar.visibility = View.GONE
+            // 网页内容从悬浮顶栏下面开始，避免最上面一截被顶栏挡住。
+            root.setPadding(0, statusBarHeight() + dp(58), 0, 0)
             val container = FrameLayout(this)
             container.addView(root, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             root.removeView(progressBar)

@@ -289,6 +289,8 @@ class WebActivity : ComponentActivity(), Diagnosable {
             WindowCompat.setDecorFitsSystemWindows(window, false)
             window.statusBarColor = Color.TRANSPARENT
             toolbar.visibility = View.GONE
+            // 网页内容从悬浮顶栏下面开始，避免最上面一截被顶栏挡住。
+            root.setPadding(0, statusBarHeight() + dp(58), 0, 0)
             root.removeView(progressBar)
             container.addView(
                 progressBar,

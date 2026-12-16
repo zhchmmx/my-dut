@@ -8,6 +8,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +68,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -90,6 +92,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.tanh
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.styropyr0.prismal.PrismalBackdrop
@@ -103,6 +111,7 @@ import com.styropyr0.prismal.depth.PrismalDepthShadow
 import com.styropyr0.prismal.drawPrismalGlass
 import com.styropyr0.prismal.drawPrismalGlassTint
 import com.styropyr0.prismal.effects.applyPrismalGlassEffects
+import com.styropyr0.prismal.interactive.PrismalPressRipple
 import com.styropyr0.prismal.shapes.PrismalCapsule
 import com.styropyr0.prismal.shapes.PrismalRoundedRectangle
 import com.styropyr0.prismal.sources.prismalGlassLayer
@@ -118,26 +127,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.shape.GenericShape
-
-/**
- * 等价于 Material 容器里的 propagateMinConstraints：把最小约束抬到最大约束，
- * 这样里面 wrap-content 的 Column/Row 才会撑满并按自己的对齐方式居中，
- * 而不是缩成一团贴到左上角。
- */
-private fun Modifier.propagateMin(): Modifier = this.layout { measurable, constraints ->
-    val child = constraints.copy(
-        minWidth = if (constraints.maxWidth != Constraints.Infinity) constraints.maxWidth else constraints.minWidth,
-        minHeight = if (constraints.maxHeight != Constraints.Infinity) constraints.maxHeight else constraints.minHeight
-    )
-    val placeable = measurable.measure(child)
-    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-}
 
 // ---------------------------------------------------------------------------
 // 基础绘制：静态玻璃面板（输入框这类不带按压交互的容器用）
@@ -237,6 +229,76 @@ private fun FlatButton(
 // Surface
 // ---------------------------------------------------------------------------
 
+/**
+ * 需要「长按」的玻璃容器：库的 PrismalGlassSurface 只支持点击，
+ * 这里用库公开的 PrismalPressRipple + drawPrismalGlass 自己拼一个，
+ * 按压放大、跟手视差、高光涟漪都还是库的效果，点击和长按交给 combinedClickable。
+ */
+@Composable
+private fun GlassPressSurface(
+    modifier: Modifier,
+    shape: Shape,
+    tint: Color,
+    tintAlpha: Float,
+    onClick: (() -> Unit)?,
+    onLongClick: (() -> Unit)?,
+    enabled: Boolean,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val density = LocalDensity.current
+    val backdrop = LocalGlassBackdrop.current
+    val scope = rememberCoroutineScope()
+    val ripple = remember(scope) { PrismalPressRipple(animationScope = scope) }
+    val pressLiftPx = with(density) { 4.dp.toPx() }
+    Box(
+        modifier = modifier
+            .drawPrismalGlass(
+                backdrop = backdrop,
+                shape = { shape },
+                effects = {
+                    applyPrismalGlassEffects(
+                        density = density,
+                        adaptiveLuminance = false,
+                        luminance = 0.5f,
+                        blurRadiusPx = with(density) { 11.dp.toPx() },
+                        refractionHeightPx = with(density) { 13.dp.toPx() },
+                        refractionAmountPx = with(density) { 22.dp.toPx() },
+                        saturation = 1.5f,
+                        useVibrancy = true
+                    )
+                },
+                layerBlock = {
+                    val width = size.width
+                    val height = size.height
+                    val progress = ripple.pressProgress
+                    val scale = lerp(1f, 1f + pressLiftPx / size.height, progress)
+                    val maxOffset = size.minDimension
+                    val offset = ripple.offset
+                    translationX = maxOffset * tanh(0.05f * offset.x / maxOffset)
+                    translationY = maxOffset * tanh(0.05f * offset.y / maxOffset)
+                    val maxDragScale = pressLiftPx / size.height
+                    val angle = atan2(offset.y, offset.x)
+                    scaleX = scale +
+                        maxDragScale * abs(cos(angle) * offset.x / size.maxDimension) *
+                        (width / height).coerceAtMost(1f)
+                    scaleY = scale +
+                        maxDragScale * abs(sin(angle) * offset.y / size.maxDimension) *
+                        (height / width).coerceAtMost(1f)
+                },
+                onDrawSurface = { drawPrismalGlassTint(tint, tintAlpha) }
+            )
+            .then(ripple.modifier)
+            .then(ripple.gestureModifier)
+            .combinedClickable(
+                enabled = enabled,
+                onClick = { onClick?.invoke() },
+                onLongClick = onLongClick
+            )
+    ) {
+        content()
+    }
+}
+
 @Composable
 fun Surface(
     modifier: Modifier = Modifier,
@@ -247,6 +309,7 @@ fun Surface(
     shadowElevation: Dp = 0.dp,
     border: androidx.compose.foundation.BorderStroke? = null,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
@@ -259,7 +322,21 @@ fun Surface(
         } else {
             contentColorFor(m3Color).takeIf { it.isSpecified } ?: LocalContentColor.current
         }
-        if (onClick != null) {
+        if (onLongClick != null) {
+            M3Surface(
+                modifier = modifier.combinedClickable(
+                    enabled = enabled,
+                    onClick = { onClick?.invoke() },
+                    onLongClick = onLongClick
+                ),
+                shape = resolvedShape,
+                color = m3Color,
+                contentColor = m3Content,
+                tonalElevation = tonalElevation,
+                shadowElevation = shadowElevation,
+                border = border
+            ) { content() }
+        } else if (onClick != null) {
             M3Surface(
                 onClick = onClick,
                 modifier = modifier,
@@ -285,9 +362,18 @@ fun Surface(
         return
     }
     val resolvedShape: Shape = shape ?: RoundedCornerShape(20.dp)
+    val clickModifier = when {
+        onLongClick != null -> Modifier.combinedClickable(
+            enabled = enabled,
+            onClick = { onClick?.invoke() },
+            onLongClick = onLongClick
+        )
+        onClick != null -> Modifier.clickable(enabled = enabled, onClick = onClick)
+        else -> Modifier
+    }
     if (shape == null && color.isSpecified && color.alpha >= 0.99f) {
         // 全屏纯色 Surface（比如背景编辑器）属于独立窗口场景：直接铺纯色，内部控件切成扁平样式。
-        Box(modifier = modifier.background(color)) {
+        Box(modifier = modifier.then(clickModifier).background(color)) {
             CompositionLocalProvider(
                 LocalGlassFlat provides true,
                 LocalContentColor provides if (contentColor.isSpecified) contentColor else gc.label
@@ -299,6 +385,7 @@ fun Surface(
         val flatBg = if (color.isSpecified) color else gc.dialogColor
         Box(
             modifier = modifier
+                .then(clickModifier)
                 .clip(resolvedShape)
                 .background(flatBg)
                 .then(if (border != null) Modifier.border(border.width, border.brush, resolvedShape) else Modifier)
@@ -317,6 +404,28 @@ fun Surface(
         else -> (0.10f + color.alpha * 0.75f).coerceIn(0.06f, 0.42f)
     }
     val textColor = if (contentColor.isSpecified) contentColor else gc.label
+    val body: @Composable BoxScope.() -> Unit = {
+        Box {
+            CompositionLocalProvider(LocalContentColor provides textColor) {
+                content()
+            }
+        }
+    }
+    if (onLongClick != null) {
+        GlassPressSurface(
+            modifier = modifier.then(
+                if (border != null) Modifier.border(border.width, border.brush, resolvedShape) else Modifier
+            ),
+            shape = resolvedShape,
+            tint = tint,
+            tintAlpha = alpha,
+            onClick = onClick,
+            onLongClick = onLongClick,
+            enabled = enabled,
+            content = body
+        )
+        return
+    }
     PrismalGlassSurface(
         backdrop = LocalGlassBackdrop.current,
         modifier = modifier.then(
@@ -330,7 +439,7 @@ fun Surface(
         refractionHeightPx = with(density) { 13.dp.toPx() },
         refractionAmountPx = with(density) { 22.dp.toPx() }
     ) {
-        Box(modifier = Modifier.propagateMin()) {
+        Box {
             CompositionLocalProvider(LocalContentColor provides textColor) {
                 content()
             }
@@ -416,7 +525,7 @@ fun Card(
         refractionHeightPx = with(density) { 16.dp.toPx() },
         refractionAmountPx = with(density) { 30.dp.toPx() }
     ) {
-        Column(modifier = Modifier.propagateMin()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             CompositionLocalProvider(
                 LocalContentColor provides if (colors.contentColor.isSpecified) colors.contentColor else gc.label
             ) {

@@ -34,6 +34,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -201,6 +203,19 @@ private fun GlassWebBarContent(
 /** 三点菜单：盖在网页上的全屏覆盖层，面板从右上角按钮位置放大弹出。 */
 @Composable
 private fun GlassWebMenuOverlay(
+    token: Int,
+    items: List<GlassWebMenuItem>,
+    onDismiss: () -> Unit,
+    onPick: (Int) -> Unit
+) {
+    // 每次打开都换一个 token，让入场动画的状态重置，否则只有第一次有动画。
+    key(token) {
+        GlassWebMenuOverlayBody(items = items, onDismiss = onDismiss, onPick = onPick)
+    }
+}
+
+@Composable
+private fun GlassWebMenuOverlayBody(
     items: List<GlassWebMenuItem>,
     onDismiss: () -> Unit,
     onPick: (Int) -> Unit
@@ -300,6 +315,7 @@ class GlassWebBarHost(
     private val menuView = ComposeView(activity)
     private var title by mutableStateOf("")
     private var items by mutableStateOf<List<GlassWebMenuItem>>(emptyList())
+    private var openToken by mutableIntStateOf(0)
 
     fun attach(container: ViewGroup) {
         barView.setContent {
@@ -336,8 +352,10 @@ class GlassWebBarHost(
 
     private fun openMenu() {
         if (items.isEmpty()) return
+        openToken += 1
         menuView.setContent {
             GlassWebMenuOverlay(
+                token = openToken,
                 items = items,
                 onDismiss = { menuView.visibility = View.GONE },
                 onPick = { id ->
