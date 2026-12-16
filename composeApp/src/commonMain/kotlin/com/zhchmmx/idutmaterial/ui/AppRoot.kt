@@ -61,6 +61,8 @@ import com.zhchmmx.idutmaterial.data.UpdateManager
 import com.zhchmmx.idutmaterial.data.platformSupportsSilentUpdate
 import com.zhchmmx.idutmaterial.ui.theme.AppBackground
 import com.styropyr0.prismal.components.PrismalGlassBottomTab
+import com.styropyr0.prismal.sources.prismalGlassLayer
+import com.styropyr0.prismal.sources.rememberPrismalGlassLayer
 import com.styropyr0.prismal.components.PrismalGlassBottomTabs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -227,14 +229,18 @@ fun AppRoot(navigator: Navigator, startTab: Int = 0) {
     }
 
     if (glassMode != null) {
+        // 底栏是透明玻璃，要折射它后面正在滚的内容：把 tab 内容单独录进一层给底栏采样。
+        // （页面里的玻璃卡片采样的是主题那层底图，两层互不干扰。）
+        val contentBackdrop = rememberPrismalGlassLayer()
         Box(modifier = Modifier.fillMaxSize()) {
             AppBackground(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
-                    .padding(bottom = 96.dp)
             ) {
-                renderTab()
+                Box(modifier = Modifier.fillMaxSize().prismalGlassLayer(contentBackdrop)) {
+                    renderTab()
+                }
             }
             Box(
                 modifier = Modifier
@@ -244,7 +250,7 @@ fun AppRoot(navigator: Navigator, startTab: Int = 0) {
                     .fillMaxWidth()
             ) {
                 val labelColor = glassMode.label
-                val tabBackdrop = com.zhchmmx.idutmaterial.ui.glass.LocalGlassBackdrop.current
+                val tabBackdrop = contentBackdrop
                 PrismalGlassBottomTabs(
                     selectedTabIndex = { selectedTab },
                     onTabSelected = { selectedTab = it },

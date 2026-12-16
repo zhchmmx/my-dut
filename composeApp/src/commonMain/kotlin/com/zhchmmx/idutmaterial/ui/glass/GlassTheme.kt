@@ -1,6 +1,11 @@
 package com.zhchmmx.idutmaterial.ui.glass
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -11,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -71,7 +77,7 @@ fun glassColorsFor(dark: Boolean, accent: Color): GlassColors {
         dialogColor = Color(0xFF1A1D24).copy(alpha = 0.95f),
         sheetColor = Color(0xFF161920).copy(alpha = 0.96f),
         fieldTintAlpha = 0.22f,
-        systemBarColor = 0xFF0A1020.toInt()
+        systemBarColor = lerpColor(Color(0xFF07080C), accent, 0.14f).toArgb()
     ) else GlassColors(
         isDark = false,
         label = Color(0xFF0F131B),
@@ -84,8 +90,20 @@ fun glassColorsFor(dark: Boolean, accent: Color): GlassColors {
         dialogColor = Color(0xFFF7F8FC).copy(alpha = 0.96f),
         sheetColor = Color(0xFFF8F9FD).copy(alpha = 0.97f),
         fieldTintAlpha = 0.34f,
-        systemBarColor = 0xFFEDF2FB.toInt()
+        systemBarColor = lerpColor(Color(0xFFF3F5FA), accent, 0.10f).toArgb()
     )
+}
+
+/**
+ * 玻璃模式下底部浮动 Tab 栏占掉的高度：列表内容要滚到它下面去（底栏是透明的），
+ * 但滚到头时最后一行必须落在底栏上方、还能点到，所以给列表底部留这么多。
+ * Material 模式下返回 0（那一层由 Scaffold 的 bottomBar 负责）。
+ */
+@Composable
+fun glassBottomBarInset(): Dp {
+    if (LocalGlassColors.current == null) return 0.dp
+    val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    return nav + 88.dp
 }
 
 internal fun lerpColor(a: Color, b: Color, t: Float): Color = Color(
@@ -95,9 +113,37 @@ internal fun lerpColor(a: Color, b: Color, t: Float): Color = Color(
     alpha = a.alpha + (b.alpha - a.alpha) * t
 )
 
+/** 把颜色绕色相环转一个角度（0..360），用来从强调色派生氛围光斑的辅色。 */
+private fun hueShift(color: Color, degrees: Float): Color {
+    val r = color.red
+    val g = color.green
+    val b = color.blue
+    val max = maxOf(r, g, b)
+    val min = minOf(r, g, b)
+    val delta = max - min
+    val v = max
+    val s = if (max <= 0f) 0f else delta / max
+    var h = when {
+        delta <= 0f -> 0f
+        max == r -> 60f * (((g - b) / delta) % 6f)
+        max == g -> 60f * (((b - r) / delta) + 2f)
+        else -> 60f * (((r - g) / delta) + 4f)
+    }
+    if (h < 0f) h += 360f
+    h = (h + degrees) % 360f
+    if (h < 0f) h += 360f
+    return Color.hsv(
+        hue = h,
+        saturation = (s * 0.92f + 0.08f).coerceIn(0f, 1f),
+        value = (v * 0.94f + 0.06f).coerceIn(0f, 1f),
+        alpha = color.alpha
+    )
+}
+
 /**
  * 液态玻璃模式的氛围底图：柔和渐变 + 几个彩色光斑。
  * 玻璃控件折射的就是这一层（以及用户自己配的花纹/壁纸），所以光斑要铺得有层次。
+ * 所有颜色都由强调色派生，换主题色时整张底图跟着变，不会残留固定的紫/蓝/粉。
  */
 @Composable
 fun GlassAmbientBackground(modifier: Modifier = Modifier, dark: Boolean, accent: Color) {
@@ -105,9 +151,11 @@ fun GlassAmbientBackground(modifier: Modifier = Modifier, dark: Boolean, accent:
         val w = size.width
         val h = size.height
         if (dark) {
+            val base = lerpColor(Color(0xFF07080C), accent, 0.12f)
+            val baseMid = lerpColor(Color(0xFF0B0D14), accent, 0.20f)
             drawRect(
                 brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFF070B16), Color(0xFF0C1326), Color(0xFF0A0F1C)),
+                    colors = listOf(base, baseMid, lerpColor(Color(0xFF08090E), accent, 0.08f)),
                     start = Offset(0f, 0f),
                     end = Offset(w, h)
                 )
@@ -121,21 +169,21 @@ fun GlassAmbientBackground(modifier: Modifier = Modifier, dark: Boolean, accent:
             )
             drawRect(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFF7B5CFF).copy(alpha = 0.36f), Color.Transparent),
+                    colors = listOf(hueShift(accent, 28f).copy(alpha = 0.34f), Color.Transparent),
                     center = Offset(w * 0.88f, h * 0.30f),
                     radius = w * 0.78f
                 )
             )
             drawRect(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFF19B5C9).copy(alpha = 0.26f), Color.Transparent),
+                    colors = listOf(lerpColor(accent, Color.White, 0.30f).copy(alpha = 0.24f), Color.Transparent),
                     center = Offset(w * 0.24f, h * 0.74f),
                     radius = w * 0.80f
                 )
             )
             drawRect(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFFFF6FAE).copy(alpha = 0.20f), Color.Transparent),
+                    colors = listOf(hueShift(accent, -24f).copy(alpha = 0.20f), Color.Transparent),
                     center = Offset(w * 0.86f, h * 0.94f),
                     radius = w * 0.72f
                 )
@@ -143,7 +191,11 @@ fun GlassAmbientBackground(modifier: Modifier = Modifier, dark: Boolean, accent:
         } else {
             drawRect(
                 brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFFEAF1FD), Color(0xFFF1EDFD), Color(0xFFE6F4FB)),
+                    colors = listOf(
+                        lerpColor(Color(0xFFF5F7FB), accent, 0.10f),
+                        lerpColor(Color(0xFFF7F5FC), accent, 0.07f),
+                        lerpColor(Color(0xFFF2F8FB), accent, 0.10f)
+                    ),
                     start = Offset(0f, 0f),
                     end = Offset(w, h)
                 )
@@ -157,21 +209,21 @@ fun GlassAmbientBackground(modifier: Modifier = Modifier, dark: Boolean, accent:
             )
             drawRect(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFFB79CFF).copy(alpha = 0.42f), Color.Transparent),
+                    colors = listOf(hueShift(accent, 28f).copy(alpha = 0.40f), Color.Transparent),
                     center = Offset(w * 0.90f, h * 0.28f),
                     radius = w * 0.78f
                 )
             )
             drawRect(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFF7EDCFF).copy(alpha = 0.42f), Color.Transparent),
+                    colors = listOf(lerpColor(accent, Color.White, 0.42f).copy(alpha = 0.42f), Color.Transparent),
                     center = Offset(w * 0.20f, h * 0.72f),
                     radius = w * 0.80f
                 )
             )
             drawRect(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFFFFA9CE).copy(alpha = 0.34f), Color.Transparent),
+                    colors = listOf(hueShift(accent, -26f).copy(alpha = 0.32f), Color.Transparent),
                     center = Offset(w * 0.88f, h * 0.92f),
                     radius = w * 0.74f
                 )
