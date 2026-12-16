@@ -85,7 +85,8 @@ fun ModuleTile(
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-        modifier = modifier.clickable(onClick = onClick)
+        modifier = modifier,
+        onClick = onClick
     ) {
         Column(
             modifier = Modifier.padding(vertical = 14.dp, horizontal = 6.dp),

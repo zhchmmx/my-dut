@@ -116,7 +116,9 @@ private fun GlassCircleButton(
 
 /**
  * 悬浮玻璃顶栏：左边一个独立圆形返回按钮，中间标题，右边一个独立圆形三点按钮。
- * 顶栏下面是网页内容，顶栏区域只铺一层自上而下的渐隐遮罩（玻璃按钮折射的就是这层）。
+ *
+ * 玻璃控件必须和「被采样的图层」是兄弟关系，不能放进图层里面——
+ * 否则玻璃会去采样一个正在录制中的图层，直接崩。
  */
 @Composable
 private fun GlassWebBarContent(
@@ -126,29 +128,32 @@ private fun GlassWebBarContent(
 ) {
     val gc = rememberGlassColors()
     val layer = rememberPrismalGlassLayer()
-    Box(modifier = Modifier.fillMaxWidth().prismalGlassLayer(layer)) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to gc.glassTint.copy(alpha = 0.74f),
-                        0.72f to gc.glassTint.copy(alpha = 0.46f),
-                        1f to gc.glassTint.copy(alpha = 0f)
+    Box(modifier = Modifier.fillMaxWidth()) {
+        // 只录背景：顶部渐隐遮罩 + 一点强调色光晕，玻璃按钮折射的就是这层。
+        Box(modifier = Modifier.matchParentSize().prismalGlassLayer(layer)) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to gc.glassTint.copy(alpha = 0.74f),
+                            0.72f to gc.glassTint.copy(alpha = 0.46f),
+                            1f to gc.glassTint.copy(alpha = 0f)
+                        )
                     )
-                )
-        )
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(gc.accent.copy(alpha = 0.20f), Color.Transparent),
-                        center = Offset(120f, 0f),
-                        radius = 520f
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(gc.accent.copy(alpha = 0.20f), Color.Transparent),
+                            center = Offset(120f, 0f),
+                            radius = 520f
+                        )
                     )
-                )
-        )
+            )
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -217,8 +222,9 @@ private fun GlassWebMenuOverlay(
     )
     val shape = PrismalRoundedRectangle(26.dp)
     Box(modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxSize().prismalGlassLayer(layer)) {
-            Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.20f)))
+        // 只录背景：压暗 + 面板位置的一点光晕。玻璃面板和它必须是兄弟。
+        Box(modifier = Modifier.matchParentSize().prismalGlassLayer(layer)) {
+            Box(modifier = Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.20f)))
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)

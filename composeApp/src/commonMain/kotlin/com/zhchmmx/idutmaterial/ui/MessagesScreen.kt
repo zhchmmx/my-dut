@@ -169,14 +169,19 @@ fun MessagesScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                TextButton(
-                    onClick = { markAllRead() },
-                    enabled = unread > 0
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text("全部已读")
-                }
-                IconButton(onClick = { localRefresh += 1 }) {
-                    Icon(Icons.Outlined.Refresh, contentDescription = "刷新消息")
+                    TextButton(
+                        onClick = { markAllRead() },
+                        enabled = unread > 0
+                    ) {
+                        Text("全部已读")
+                    }
+                    IconButton(onClick = { localRefresh += 1 }) {
+                        Icon(Icons.Outlined.Refresh, contentDescription = "刷新消息")
+                    }
                 }
             }
         }

@@ -118,10 +118,26 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.shape.GenericShape
+
+/**
+ * 等价于 Material 容器里的 propagateMinConstraints：把最小约束抬到最大约束，
+ * 这样里面 wrap-content 的 Column/Row 才会撑满并按自己的对齐方式居中，
+ * 而不是缩成一团贴到左上角。
+ */
+private fun Modifier.propagateMin(): Modifier = this.layout { measurable, constraints ->
+    val child = constraints.copy(
+        minWidth = if (constraints.maxWidth != Constraints.Infinity) constraints.maxWidth else constraints.minWidth,
+        minHeight = if (constraints.maxHeight != Constraints.Infinity) constraints.maxHeight else constraints.minHeight
+    )
+    val placeable = measurable.measure(child)
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
 
 // ---------------------------------------------------------------------------
 // 基础绘制：静态玻璃面板（输入框这类不带按压交互的容器用）
@@ -314,7 +330,7 @@ fun Surface(
         refractionHeightPx = with(density) { 13.dp.toPx() },
         refractionAmountPx = with(density) { 22.dp.toPx() }
     ) {
-        Box {
+        Box(modifier = Modifier.propagateMin()) {
             CompositionLocalProvider(LocalContentColor provides textColor) {
                 content()
             }
@@ -400,7 +416,7 @@ fun Card(
         refractionHeightPx = with(density) { 16.dp.toPx() },
         refractionAmountPx = with(density) { 30.dp.toPx() }
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.propagateMin()) {
             CompositionLocalProvider(
                 LocalContentColor provides if (colors.contentColor.isSpecified) colors.contentColor else gc.label
             ) {
@@ -1121,17 +1137,14 @@ fun Scaffold(
         )
         return
     }
-    var topBarHeight by remember { mutableIntStateOf(0) }
-    val density = LocalDensity.current
+    // 顶栏和内容区本来就是上下排的，内容区不需要再额外让出顶栏高度。
     Column(modifier = modifier.fillMaxSize().navigationBarsPadding()) {
-        Box(modifier = Modifier.onSizeChanged { topBarHeight = it.height }) {
-            topBar()
-        }
+        topBar()
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             CompositionLocalProvider(
                 LocalContentColor provides if (contentColor.isSpecified) contentColor else gc.label
             ) {
-                content(PaddingValues(top = with(density) { topBarHeight.toDp() }))
+                content(PaddingValues(0.dp))
             }
         }
         bottomBar()
