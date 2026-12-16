@@ -1,5 +1,6 @@
 package com.zhchmmx.idutmaterial.ui
 
+import com.zhchmmx.idutmaterial.ui.theme.AppLinearProgressIndicator
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -342,7 +343,7 @@ private fun IosRunStatusCard(snapshot: CampusRunSnapshot?, error: String?) {
                 }
             )
             Spacer(Modifier.height(16.dp))
-            LinearProgressIndicator(
+            AppLinearProgressIndicator(
                 progress = { (distance.toFloat() / goal).coerceIn(0f, 1f) },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -482,7 +483,7 @@ private fun IosRunCountCard(snapshot: CampusRunSnapshot?) {
                 )
             }
             Spacer(Modifier.height(12.dp))
-            LinearProgressIndicator(
+            AppLinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()

@@ -1,5 +1,6 @@
 package com.zhchmmx.idutmaterial.ui
 
+import com.zhchmmx.idutmaterial.ui.theme.AppLinearProgressIndicator
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,12 +70,12 @@ fun UpdateDialog(
                     )
                     Spacer(Modifier.height(12.dp))
                     if (state.percent >= 0) {
-                        LinearProgressIndicator(
+                        AppLinearProgressIndicator(
                             progress = { state.percent / 100f },
                             modifier = Modifier.fillMaxWidth()
                         )
                     } else {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        AppLinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
                 }
             },

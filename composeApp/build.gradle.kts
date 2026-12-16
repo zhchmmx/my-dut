@@ -92,8 +92,8 @@ android {
         minSdk = 26
         targetSdk = 34
         // 双主题（Material / 液态玻璃）测试版。
-        versionCode = 10904
-        versionName = "1.9.4-test"
+        versionCode = 10905
+        versionName = "1.9.5-test"
     }
 
     signingConfigs {

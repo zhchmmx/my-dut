@@ -105,13 +105,14 @@ fun IdutTheme(
 
     val glass = appearance.uiStyle == UiStyle.LIQUID_GLASS
     val hazeState = rememberHazeState()
+    val scheme = if (glass) glassScheme(colorScheme, dark) else colorScheme
 
     CompositionLocalProvider(
         LocalUiStyle provides appearance.uiStyle,
         LocalHazeState provides hazeState
     ) {
         MaterialTheme(
-            colorScheme = colorScheme,
+            colorScheme = scheme,
             typography = MaterialTheme.typography
         ) {
             if (glass) {
@@ -119,7 +120,7 @@ fun IdutTheme(
                 // 玻璃卡片只会看到比它低的那层，不会把自己折射进去。
                 Box(modifier = Modifier.fillMaxSize()) {
                     Box(modifier = Modifier.fillMaxSize().glassSource(0f)) {
-                        GlassBackdrop(colorScheme, dark)
+                        GlassBackdrop(scheme, dark)
                     }
                     content()
                 }
@@ -128,6 +129,27 @@ fun IdutTheme(
             }
         }
     }
+}
+
+/**
+ * 玻璃模式下的色板：所有"容器色"一律压成半透明。
+ *
+ * Material 靠实心色块分层（surfaceContainer 一路往上叠），玻璃靠透出背后的东西分层，
+ * 所以容器色不能再是实心的，否则玻璃后面永远是一块不透明的底。
+ */
+private fun glassScheme(base: ColorScheme, dark: Boolean): ColorScheme {
+    val clear = base.surface.copy(alpha = if (dark) 0.40f else 0.46f)
+    return base.copy(
+        surfaceContainerLowest = clear,
+        surfaceContainerLow = clear,
+        surfaceContainer = clear,
+        surfaceContainerHigh = clear,
+        surfaceContainerHighest = clear,
+        surfaceVariant = base.surface.copy(alpha = if (dark) 0.34f else 0.40f),
+        primaryContainer = base.primary.copy(alpha = if (dark) 0.44f else 0.36f),
+        secondaryContainer = clear,
+        tertiaryContainer = base.tertiary.copy(alpha = if (dark) 0.42f else 0.36f)
+    )
 }
 
 /** 用一个种子色替换主题里的主色系，其余沿用原来的中性色。 */

@@ -96,7 +96,7 @@ internal fun rememberGlassSkin(
 
 /** 玻璃模式下卡片的着色：沿用调用方给的容器色，但压成半透明，保住色相又不挡背景。 */
 internal fun glassTintOf(containerColor: Color): Color =
-    containerColor.copy(alpha = (containerColor.alpha * 0.5f).coerceIn(0.12f, 0.5f))
+    containerColor.copy(alpha = (containerColor.alpha * 0.5f).coerceIn(0.22f, 0.55f))
 
 /**
  * Card 的外壳版本，签名和 Material 3 的 `Card` 对齐，替换调用点即可。
@@ -125,66 +125,19 @@ fun AppCard(
     }
     val rounded = shape as? RoundedCornerShape ?: RoundedCornerShape(16.dp)
     val skin = rememberGlassSkin(rounded, glassTintOf(colors.containerColor))
+    val resolvedContent = if (colors.contentColor == Color.Unspecified) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        colors.contentColor
+    }
     Box(
         modifier = modifier
             .clip(skin.shape)
             .hazeGlass(input = HazeInput.Sources(state), style = skin.style)
     ) {
-        CompositionLocalProvider(LocalContentColor provides colors.contentColor) {
+        CompositionLocalProvider(LocalContentColor provides resolvedContent) {
             Column(content = content)
         }
-    }
-}
-
-/** TopAppBar 的外壳版本。玻璃模式下底色透明，背后的内容会透过玻璃折射出来。 */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun AppTopBar(
-    title: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    navigationIcon: @Composable () -> Unit = {},
-    actions: @Composable RowScope.() -> Unit = {},
-    windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
-    colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
-    scrollBehavior: TopAppBarScrollBehavior? = null
-) {
-    val state = LocalHazeState.current
-    if (!glassOn() || state == null) {
-        TopAppBar(
-            title = title,
-            modifier = modifier,
-            navigationIcon = navigationIcon,
-            actions = actions,
-            windowInsets = windowInsets,
-            colors = colors,
-            scrollBehavior = scrollBehavior
-        )
-        return
-    }
-    val skin = rememberGlassSkin(
-        RoundedCornerShape(0.dp),
-        MaterialTheme.colorScheme.surface.copy(alpha = 0.42f)
-    )
-    Box(
-        modifier = modifier
-            .clip(skin.shape)
-            .hazeGlass(input = HazeInput.Sources(state), style = skin.style)
-    ) {
-        TopAppBar(
-            title = title,
-            navigationIcon = navigationIcon,
-            actions = actions,
-            windowInsets = windowInsets,
-            scrollBehavior = scrollBehavior,
-            // 底色透明才看得见玻璃；文字颜色沿用调用方给的
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent,
-                titleContentColor = colors.titleContentColor,
-                navigationIconContentColor = colors.navigationIconContentColor,
-                actionIconContentColor = colors.actionIconContentColor
-            )
-        )
     }
 }
 

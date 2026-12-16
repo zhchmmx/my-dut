@@ -1,5 +1,6 @@
 package com.zhchmmx.idutmaterial.ui
 
+import com.zhchmmx.idutmaterial.ui.theme.AppLinearProgressIndicator
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -418,7 +419,7 @@ private fun IosWebScreen(route: IosRoute.Web, onBack: () -> Unit) {
                 .padding(padding)
         ) {
             if (controller.loading) {
-                LinearProgressIndicator(
+                AppLinearProgressIndicator(
                     progress = { controller.progress.coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth()
                 )

@@ -13,7 +13,7 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import com.zhchmmx.idutmaterial.ui.theme.AppNavigationBar
-import com.zhchmmx.idutmaterial.ui.theme.AppNavigationBarItem
+import com.zhchmmx.idutmaterial.ui.theme.GlassNavItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -175,51 +175,23 @@ fun AppRoot(navigator: Navigator, startTab: Int = 0) {
         contentColor = MaterialTheme.colorScheme.onBackground,
         bottomBar = {
             AppNavigationBar(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer
-            ) {
-                AppNavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    icon = { Icon(Icons.Outlined.Home, contentDescription = null) },
-                    label = { Text("首页") }
-                )
-                AppNavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    icon = {
-                        BadgedBox(
-                            badge = {
-                                if (unreadCount > 0) {
-                                    Badge(
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary
-                                    ) {
-                                        Text(
-                                            if (unreadCount > 99) "99+"
-                                            else unreadCount.toString()
-                                        )
-                                    }
-                                }
-                            }
-                        ) {
-                            Icon(Icons.Outlined.MailOutline, contentDescription = null)
+                items = listOf(
+                    GlassNavItem(Icons.Outlined.Home, "首页"),
+                    GlassNavItem(
+                        icon = Icons.Outlined.MailOutline,
+                        label = "消息",
+                        badge = when {
+                            unreadCount <= 0 -> null
+                            unreadCount > 99 -> "99+"
+                            else -> unreadCount.toString()
                         }
-                    },
-                    label = { Text("消息") }
-                )
-                AppNavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    icon = { Icon(Icons.Outlined.Widgets, contentDescription = null) },
-                    label = { Text("服务") }
-                )
-                AppNavigationBarItem(
-                    selected = selectedTab == 3,
-                    onClick = { selectedTab = 3 },
-                    icon = { Icon(Icons.Outlined.Person, contentDescription = null) },
-                    label = { Text("我的") }
-                )
-            }
+                    ),
+                    GlassNavItem(Icons.Outlined.Widgets, "服务"),
+                    GlassNavItem(Icons.Outlined.Person, "我的")
+                ),
+                selectedIndex = selectedTab,
+                onSelect = { selectedTab = it }
+            )
         }
     ) { innerPadding ->
         AppBackground(

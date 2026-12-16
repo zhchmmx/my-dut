@@ -1,5 +1,6 @@
 package com.zhchmmx.idutmaterial
 
+import com.zhchmmx.idutmaterial.ui.theme.AppLinearProgressIndicator
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
@@ -429,7 +430,7 @@ private fun RunStatusCard(snapshot: CampusRunSnapshot?, error: String?) {
                 }
             )
             Spacer(Modifier.height(16.dp))
-            LinearProgressIndicator(
+            AppLinearProgressIndicator(
                 progress = { (distance.toFloat() / goal).coerceIn(0f, 1f) },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -580,7 +581,7 @@ private fun RunCountCard(snapshot: CampusRunSnapshot?) {
                 )
             }
             Spacer(Modifier.height(12.dp))
-            LinearProgressIndicator(
+            AppLinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()

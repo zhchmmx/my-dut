@@ -1,5 +1,6 @@
 package com.zhchmmx.idutmaterial.ui
 
+import com.zhchmmx.idutmaterial.ui.theme.AppLinearProgressIndicator
 import com.zhchmmx.idutmaterial.compat.applicationContext
 
 import com.zhchmmx.idutmaterial.compat.webHostOrNull
@@ -677,12 +678,12 @@ private fun UpdateBannerCard(state: UpdateBannerState) {
             if (state is UpdateBannerState.Downloading) {
                 Spacer(Modifier.height(8.dp))
                 if (state.percent >= 0) {
-                    LinearProgressIndicator(
+                    AppLinearProgressIndicator(
                         progress = { state.percent / 100f },
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    AppLinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             }
         }

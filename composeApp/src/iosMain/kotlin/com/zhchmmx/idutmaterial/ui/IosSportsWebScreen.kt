@@ -1,5 +1,6 @@
 package com.zhchmmx.idutmaterial.ui
 
+import com.zhchmmx.idutmaterial.ui.theme.AppLinearProgressIndicator
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -334,7 +335,7 @@ fun IosSportsWebScreen(route: IosRoute.SportsWeb, onBack: () -> Unit) {
                 .padding(padding)
         ) {
             if (controller.loading) {
-                LinearProgressIndicator(
+                AppLinearProgressIndicator(
                     progress = { controller.progress.coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth()
                 )
