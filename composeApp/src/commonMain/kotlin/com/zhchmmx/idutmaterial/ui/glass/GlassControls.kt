@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -76,6 +77,10 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -89,9 +94,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.styropyr0.prismal.PrismalBackdrop
 import com.styropyr0.prismal.PrismalDefaultTintAlpha
+import com.styropyr0.prismal.components.PrismalGlassButton
 import com.styropyr0.prismal.components.PrismalGlassProgressBar
 import com.styropyr0.prismal.components.PrismalGlassSlider
 import com.styropyr0.prismal.components.PrismalGlassToggle
+import com.styropyr0.prismal.PrismalGlassSurface
 import com.styropyr0.prismal.depth.PrismalDepthShadow
 import com.styropyr0.prismal.drawPrismalGlass
 import com.styropyr0.prismal.drawPrismalGlassTint
@@ -101,7 +108,6 @@ import com.styropyr0.prismal.shapes.PrismalRoundedRectangle
 import com.styropyr0.prismal.sources.prismalGlassLayer
 import com.styropyr0.prismal.specular.PrismalSpecular
 import androidx.compose.foundation.Canvas
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -112,11 +118,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.shape.GenericShape
 
 // ---------------------------------------------------------------------------
-// 基础绘制：玻璃面板
+// 基础绘制：静态玻璃面板（输入框这类不带按压交互的容器用）
 // ---------------------------------------------------------------------------
 
 @Composable
@@ -128,10 +136,7 @@ fun Modifier.glassPanel(
     refractionAmount: Dp = 26.dp,
     tint: Color = Color.Unspecified,
     tintAlpha: Float = PrismalDefaultTintAlpha,
-    brightness: Float = 0f,
     saturation: Float = 1.5f,
-    depthEffect: Boolean = false,
-    chromaticAberration: Float = 0f,
     specular: PrismalSpecular? = PrismalSpecular.Default,
     depthShadow: PrismalDepthShadow? = PrismalDepthShadow.Default,
 ): Modifier {
@@ -147,23 +152,12 @@ fun Modifier.glassPanel(
                 blurRadiusPx = with(density) { blur.toPx() },
                 refractionHeightPx = with(density) { refractionHeight.toPx() },
                 refractionAmountPx = with(density) { refractionAmount.toPx() },
-                brightness = brightness,
                 saturation = saturation,
-                depthEffect = depthEffect,
-                chromaticAberration = chromaticAberration,
                 useVibrancy = true,
             )
         },
-        specular = if (specular != null) {
-            ({ specular })
-        } else {
-            null
-        },
-        depthShadow = if (depthShadow != null) {
-            ({ depthShadow })
-        } else {
-            null
-        },
+        specular = if (specular != null) ({ specular }) else null,
+        depthShadow = if (depthShadow != null) ({ depthShadow }) else null,
         onDrawSurface = if (tint.isSpecified) {
             { drawPrismalGlassTint(tint, tintAlpha) }
         } else {
@@ -174,6 +168,54 @@ fun Modifier.glassPanel(
 
 @Composable
 private fun glassColors(): GlassColors? = LocalGlassColors.current
+
+/** 弹窗 / 全屏编辑器这类独立窗口里用的扁平按钮（没有图层可采样）。 */
+@Composable
+private fun FlatButton(
+    onClick: () -> Unit,
+    modifier: Modifier,
+    enabled: Boolean,
+    shape: Shape,
+    background: Color,
+    contentColor: Color,
+    contentPadding: PaddingValues,
+    borderColor: Color? = null,
+    content: @Composable RowScope.() -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.95f else 1f,
+        animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium),
+        label = "flatPress"
+    )
+    Row(
+        modifier = modifier
+            .heightIn(min = 42.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                alpha = if (enabled) 1f else 0.5f
+            }
+            .clip(shape)
+            .background(background)
+            .then(if (borderColor != null) Modifier.border(1.dp, borderColor, shape) else Modifier)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .padding(contentPadding),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            content()
+        }
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Surface
@@ -251,64 +293,31 @@ fun Surface(
         }
         return
     }
+    val density = LocalDensity.current
     val tint = if (color.isSpecified) color else gc.glassTint
     val alpha = when {
         !color.isSpecified -> gc.glassTintAlpha * 0.85f
         color.alpha >= 0.99f -> 0.34f
         else -> (0.10f + color.alpha * 0.75f).coerceIn(0.06f, 0.42f)
     }
-    val interaction = remember { MutableInteractionSource() }
-    val scale by animateFloatAsState(
-        targetValue = if (onClick != null) {
-            val p by interaction.collectIsPressedAsState()
-            if (p) 0.96f else 1f
-        } else 1f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
-        label = "surfacePress"
-    )
     val textColor = if (contentColor.isSpecified) contentColor else gc.label
-    Box(
-        modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .glassPanel(
-                shape = resolvedShape,
-                tint = tint,
-                tintAlpha = alpha,
-                blur = 11.dp,
-                refractionHeight = 13.dp,
-                refractionAmount = 22.dp,
-                depthShadow = if (shadowElevation > 0.dp) {
-                    PrismalDepthShadow(radius = shadowElevation * 3, color = Color.Black.copy(alpha = 0.16f))
-                } else {
-                    null
-                }
-            )
-            .then(
-                if (border != null) {
-                    Modifier.border(border.width, border.brush, resolvedShape)
-                } else {
-                    Modifier
-                }
-            )
-            .then(
-                if (onClick != null) {
-                    Modifier.clickable(
-                        interactionSource = interaction,
-                        indication = null,
-                        enabled = enabled,
-                        role = Role.Button,
-                        onClick = onClick
-                    )
-                } else {
-                    Modifier
-                }
-            )
+    PrismalGlassSurface(
+        backdrop = LocalGlassBackdrop.current,
+        modifier = modifier.then(
+            if (border != null) Modifier.border(border.width, border.brush, resolvedShape) else Modifier
+        ),
+        shape = { resolvedShape },
+        onClick = if (onClick != null) ({ if (enabled) onClick() }) else null,
+        blurRadius = 11.dp,
+        tint = tint,
+        tintAlpha = alpha,
+        refractionHeightPx = with(density) { 13.dp.toPx() },
+        refractionAmountPx = with(density) { 22.dp.toPx() }
     ) {
-        CompositionLocalProvider(LocalContentColor provides textColor) {
-            content()
+        Box {
+            CompositionLocalProvider(LocalContentColor provides textColor) {
+                content()
+            }
         }
     }
 }
@@ -372,45 +381,37 @@ fun Card(
     }
     val resolvedShape: Shape = shape ?: PrismalRoundedRectangle(24.dp)
     val container = colors.containerColor
+    val density = LocalDensity.current
     val tint = if (container.isSpecified) container else gc.glassTint
     val alpha = when {
         !container.isSpecified -> gc.glassTintAlpha
         container.alpha >= 0.99f -> 0.30f
         else -> (0.10f + container.alpha * 0.8f).coerceIn(0.06f, 0.36f)
     }
-    Column(
-        modifier = modifier
-            .glassPanel(
-                shape = resolvedShape,
-                tint = tint,
-                tintAlpha = alpha,
-                blur = 14.dp,
-                refractionHeight = 16.dp,
-                refractionAmount = 30.dp,
-                depthShadow = if (elevation.defaultElevation > 0.dp) {
-                    PrismalDepthShadow(
-                        radius = elevation.defaultElevation * 3,
-                        color = Color.Black.copy(alpha = 0.18f)
-                    )
-                } else {
-                    PrismalDepthShadow.Default
-                }
-            )
-            .then(
-                if (border != null) Modifier.border(border.width, border.brush, resolvedShape) else Modifier
-            ),
-        content = {
+    PrismalGlassSurface(
+        backdrop = LocalGlassBackdrop.current,
+        modifier = modifier.then(
+            if (border != null) Modifier.border(border.width, border.brush, resolvedShape) else Modifier
+        ),
+        shape = { resolvedShape },
+        blurRadius = 14.dp,
+        tint = tint,
+        tintAlpha = alpha,
+        refractionHeightPx = with(density) { 16.dp.toPx() },
+        refractionAmountPx = with(density) { 30.dp.toPx() }
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             CompositionLocalProvider(
                 LocalContentColor provides if (colors.contentColor.isSpecified) colors.contentColor else gc.label
             ) {
                 content()
             }
         }
-    )
+    }
 }
 
 // ---------------------------------------------------------------------------
-// Button 系列
+// Button 系列：全部走 PrismalGlassButton（按压放大 + 拖拽视差 + 高光涟漪 + 抬起）
 // ---------------------------------------------------------------------------
 
 @Composable
@@ -436,55 +437,44 @@ fun Button(
     }
     val resolvedShape: Shape = shape ?: PrismalCapsule()
     val resolvedPadding = contentPadding ?: PaddingValues(horizontal = 22.dp, vertical = 0.dp)
-    val flat = LocalGlassFlat.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled && !flat) 0.94f else 1f,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium),
-        label = "buttonPress"
-    )
     val contentColor = if (enabled) gc.onAccent else gc.onAccent.copy(alpha = 0.6f)
-    val glassMod = if (flat) {
-        Modifier
-            .shadow(10.dp, resolvedShape)
-            .clip(resolvedShape)
-            .background(if (enabled) gc.accent else gc.accent.copy(alpha = 0.5f))
-    } else {
-        Modifier.glassPanel(
+    if (LocalGlassFlat.current) {
+        FlatButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
             shape = resolvedShape,
-            tint = gc.accent,
-            tintAlpha = if (enabled) 0.72f else 0.4f,
-            blur = 10.dp,
-            refractionHeight = 10.dp,
-            refractionAmount = 18.dp,
-            saturation = 1.6f,
-            depthShadow = PrismalDepthShadow(radius = 18.dp, color = gc.accent.copy(alpha = 0.28f), alpha = 0.9f)
+            background = if (enabled) gc.accent else gc.accent.copy(alpha = 0.5f),
+            contentColor = contentColor,
+            contentPadding = resolvedPadding,
+            content = content
         )
+        return
     }
-    Row(
+    PrismalGlassButton(
+        onClick = { if (enabled) onClick() },
+        backdrop = LocalGlassBackdrop.current,
         modifier = modifier
-            .heightIn(min = 44.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+            .heightIn(min = 46.dp)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.55f },
+        isInteractive = enabled,
+        height = null,
+        tint = gc.accent,
+        tintAlpha = 0.80f,
+        shape = { resolvedShape },
+        blurRadius = 10.dp,
+        refractionHeight = 12.dp,
+        refractionAmount = 24.dp,
+        saturation = 1.6f,
+        pressLift = 4.dp,
+        contentPadding = resolvedPadding,
+        depthShadow = { PrismalDepthShadow(radius = 18.dp, color = gc.accent.copy(alpha = 0.30f)) },
+        content = {
+            CompositionLocalProvider(LocalContentColor provides contentColor) {
+                content()
             }
-            .then(glassMod)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick
-            )
-            .padding(resolvedPadding),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        CompositionLocalProvider(LocalContentColor provides contentColor) {
-            content()
         }
-    }
+    )
 }
 
 @Composable
@@ -510,57 +500,46 @@ fun OutlinedButton(
     }
     val resolvedShape: Shape = shape ?: PrismalCapsule()
     val resolvedPadding = contentPadding ?: PaddingValues(horizontal = 20.dp, vertical = 0.dp)
-    val flat = LocalGlassFlat.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled && !flat) 0.94f else 1f,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium),
-        label = "outlinedPress"
-    )
-    val glassMod = if (flat) {
-        Modifier
-            .clip(resolvedShape)
-            .background(gc.accent.copy(alpha = 0.12f))
-            .border(1.dp, gc.accent.copy(alpha = 0.45f), resolvedShape)
-    } else {
-        Modifier
-            .glassPanel(
-                shape = resolvedShape,
-                tint = gc.glassTint,
-                tintAlpha = gc.glassTintAlpha * 0.85f,
-                blur = 9.dp,
-                refractionHeight = 10.dp,
-                refractionAmount = 18.dp,
-                depthShadow = null
-            )
-            .border(1.dp, gc.accent.copy(alpha = 0.35f), resolvedShape)
+    val contentColor = if (enabled) gc.accent else gc.secondaryLabel.copy(alpha = 0.5f)
+    if (LocalGlassFlat.current) {
+        FlatButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            shape = resolvedShape,
+            background = gc.accent.copy(alpha = 0.12f),
+            contentColor = contentColor,
+            contentPadding = resolvedPadding,
+            borderColor = gc.accent.copy(alpha = 0.45f),
+            content = content
+        )
+        return
     }
-    Row(
+    val density = LocalDensity.current
+    PrismalGlassButton(
+        onClick = { if (enabled) onClick() },
+        backdrop = LocalGlassBackdrop.current,
         modifier = modifier
-            .heightIn(min = 42.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+            .heightIn(min = 44.dp)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.55f },
+        isInteractive = enabled,
+        height = null,
+        tint = gc.glassTint,
+        tintAlpha = gc.glassTintAlpha * 0.85f,
+        shape = { resolvedShape },
+        blurRadius = 9.dp,
+        refractionHeight = 10.dp,
+        refractionAmount = 18.dp,
+        pressLift = 3.dp,
+        contentPadding = resolvedPadding,
+        depthShadow = null,
+        onDrawSurface = { drawPrismalGlassTint(gc.accent, 0.10f) },
+        content = {
+            CompositionLocalProvider(LocalContentColor provides contentColor) {
+                content()
             }
-            .then(glassMod)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick
-            )
-            .padding(resolvedPadding),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        CompositionLocalProvider(
-            LocalContentColor provides if (enabled) gc.accent else gc.secondaryLabel.copy(alpha = 0.5f)
-        ) {
-            content()
         }
-    }
+    )
 }
 
 @Composable
@@ -586,54 +565,43 @@ fun FilledTonalButton(
     }
     val resolvedShape: Shape = shape ?: PrismalCapsule()
     val resolvedPadding = contentPadding ?: PaddingValues(horizontal = 20.dp, vertical = 0.dp)
-    val flat = LocalGlassFlat.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled && !flat) 0.94f else 1f,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium),
-        label = "tonalPress"
-    )
-    val glassMod = if (flat) {
-        Modifier
-            .clip(resolvedShape)
-            .background(gc.accent.copy(alpha = 0.18f))
-    } else {
-        Modifier.glassPanel(
+    val contentColor = if (enabled) gc.accent else gc.secondaryLabel.copy(alpha = 0.5f)
+    if (LocalGlassFlat.current) {
+        FlatButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
             shape = resolvedShape,
-            tint = gc.accent,
-            tintAlpha = 0.34f,
-            blur = 10.dp,
-            refractionHeight = 10.dp,
-            refractionAmount = 18.dp,
-            depthShadow = null
+            background = gc.accent.copy(alpha = 0.18f),
+            contentColor = contentColor,
+            contentPadding = resolvedPadding,
+            content = content
         )
+        return
     }
-    Row(
+    PrismalGlassButton(
+        onClick = { if (enabled) onClick() },
+        backdrop = LocalGlassBackdrop.current,
         modifier = modifier
-            .heightIn(min = 42.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+            .heightIn(min = 44.dp)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.55f },
+        isInteractive = enabled,
+        height = null,
+        tint = gc.accent,
+        tintAlpha = 0.36f,
+        shape = { resolvedShape },
+        blurRadius = 10.dp,
+        refractionHeight = 10.dp,
+        refractionAmount = 18.dp,
+        pressLift = 3.dp,
+        contentPadding = resolvedPadding,
+        depthShadow = null,
+        content = {
+            CompositionLocalProvider(LocalContentColor provides contentColor) {
+                content()
             }
-            .then(glassMod)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick
-            )
-            .padding(resolvedPadding),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        CompositionLocalProvider(
-            LocalContentColor provides if (enabled) gc.accent else gc.secondaryLabel.copy(alpha = 0.5f)
-        ) {
-            content()
         }
-    }
+    )
 }
 
 @Composable
@@ -656,52 +624,43 @@ fun TextButton(
         return
     }
     val resolvedPadding = contentPadding ?: PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-    val flat = LocalGlassFlat.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled && !flat) 0.94f else 1f,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium),
-        label = "textButtonPress"
-    )
-    val glassMod = if (flat) {
-        Modifier
-    } else {
-        Modifier.glassPanel(
+    val contentColor = if (enabled) gc.accent else gc.secondaryLabel.copy(alpha = 0.45f)
+    if (LocalGlassFlat.current) {
+        FlatButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
             shape = PrismalCapsule(),
-            tint = gc.glassTint,
-            tintAlpha = gc.glassTintAlpha * 0.65f,
-            blur = 8.dp,
-            refractionHeight = 8.dp,
-            refractionAmount = 14.dp,
-            depthShadow = null
+            background = Color.Transparent,
+            contentColor = contentColor,
+            contentPadding = resolvedPadding,
+            content = content
         )
+        return
     }
-    Row(
+    PrismalGlassButton(
+        onClick = { if (enabled) onClick() },
+        backdrop = LocalGlassBackdrop.current,
         modifier = modifier
-            .heightIn(min = 36.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+            .heightIn(min = 38.dp)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.5f },
+        isInteractive = enabled,
+        height = null,
+        tint = gc.glassTint,
+        tintAlpha = gc.glassTintAlpha * 0.6f,
+        shape = { PrismalCapsule() },
+        blurRadius = 7.dp,
+        refractionHeight = 7.dp,
+        refractionAmount = 12.dp,
+        pressLift = 2.dp,
+        contentPadding = resolvedPadding,
+        depthShadow = null,
+        content = {
+            CompositionLocalProvider(LocalContentColor provides contentColor) {
+                content()
             }
-            .then(glassMod)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick
-            )
-            .padding(resolvedPadding),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        CompositionLocalProvider(
-            LocalContentColor provides if (enabled) gc.accent else gc.secondaryLabel.copy(alpha = 0.45f)
-        ) {
-            content()
         }
-    }
+    )
 }
 
 @Composable
@@ -717,50 +676,50 @@ fun IconButton(
         return
     }
     val plain = LocalGlassIconButtonPlain.current
-    val flat = LocalGlassFlat.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled && !plain && !flat) 0.88f else 1f,
-        animationSpec = spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium),
-        label = "iconButtonPress"
-    )
-    val glassMod = if (plain || flat) {
-        Modifier
-    } else {
-        Modifier.glassPanel(
-            shape = PrismalCapsule(),
-            tint = gc.glassTint,
-            tintAlpha = gc.glassTintAlpha,
-            blur = 9.dp,
-            refractionHeight = 10.dp,
-            refractionAmount = 18.dp,
-            depthShadow = PrismalDepthShadow(radius = 12.dp, color = Color.Black.copy(alpha = 0.10f))
-        )
-    }
-    Box(
-        modifier = modifier
-            .size(if (plain) 40.dp else 44.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .then(glassMod)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        CompositionLocalProvider(
-            LocalContentColor provides if (enabled) gc.label else gc.secondaryLabel.copy(alpha = 0.45f)
+    val contentColor = if (enabled) gc.label else gc.secondaryLabel.copy(alpha = 0.45f)
+    if (plain || LocalGlassFlat.current) {
+        Box(
+            modifier = modifier
+                .sizeIn(minWidth = 40.dp, minHeight = 40.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick
+                ),
+            contentAlignment = Alignment.Center
         ) {
-            content()
+            CompositionLocalProvider(LocalContentColor provides contentColor) {
+                content()
+            }
         }
+        return
     }
+    PrismalGlassButton(
+        onClick = { if (enabled) onClick() },
+        backdrop = LocalGlassBackdrop.current,
+        modifier = modifier
+            .sizeIn(minWidth = 44.dp, minHeight = 44.dp)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.5f },
+        isInteractive = enabled,
+        height = null,
+        tint = gc.glassTint,
+        tintAlpha = gc.glassTintAlpha,
+        shape = { PrismalCapsule() },
+        blurRadius = 9.dp,
+        refractionHeight = 10.dp,
+        refractionAmount = 18.dp,
+        pressLift = 3.dp,
+        contentPadding = PaddingValues(0.dp),
+        horizontalArrangement = Arrangement.Center,
+        depthShadow = { PrismalDepthShadow(radius = 12.dp, color = Color.Black.copy(alpha = 0.10f)) },
+        content = {
+            CompositionLocalProvider(LocalContentColor provides contentColor) {
+                content()
+            }
+        }
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -775,22 +734,16 @@ fun Switch(
     enabled: Boolean = true
 ) {
     val gc = glassColors()
-    if (gc == null) {
+    if (gc == null || LocalGlassFlat.current) {
         M3Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled)
         return
     }
-    if (LocalGlassFlat.current) {
-        M3Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled)
-        return
-    }
-    CompositionLocalProvider(LocalGlassIconButtonPlain provides true) {
-        PrismalGlassToggle(
-            selected = { checked },
-            onSelect = { if (enabled) onCheckedChange?.invoke(it) },
-            backdrop = LocalGlassBackdrop.current,
-            modifier = modifier.graphicsLayer { alpha = if (enabled) 1f else 0.5f }
-        )
-    }
+    PrismalGlassToggle(
+        selected = { checked },
+        onSelect = { if (enabled) onCheckedChange?.invoke(it) },
+        backdrop = LocalGlassBackdrop.current,
+        modifier = modifier.graphicsLayer { alpha = if (enabled) 1f else 0.5f }
+    )
 }
 
 @Composable
@@ -802,11 +755,7 @@ fun Slider(
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f
 ) {
     val gc = glassColors()
-    if (gc == null) {
-        M3Slider(value = value, onValueChange = onValueChange, modifier = modifier, enabled = enabled, valueRange = valueRange)
-        return
-    }
-    if (LocalGlassFlat.current) {
+    if (gc == null || LocalGlassFlat.current) {
         M3Slider(value = value, onValueChange = onValueChange, modifier = modifier, enabled = enabled, valueRange = valueRange)
         return
     }
@@ -833,60 +782,47 @@ fun FilterChip(
         M3FilterChip(selected = selected, onClick = onClick, label = label, modifier = modifier, enabled = enabled)
         return
     }
-    val flat = LocalGlassFlat.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled && !flat) 0.93f else 1f,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium),
-        label = "chipPress"
-    )
-    val glassMod = when {
-        flat && selected -> Modifier.clip(PrismalCapsule()).background(gc.accent)
-        flat -> Modifier.clip(PrismalCapsule()).background(gc.label.copy(alpha = 0.08f))
-        selected -> Modifier.glassPanel(
-            shape = PrismalCapsule(),
-            tint = gc.accent,
-            tintAlpha = 0.62f,
-            blur = 8.dp,
-            refractionHeight = 8.dp,
-            refractionAmount = 14.dp,
-            depthShadow = PrismalDepthShadow(radius = 12.dp, color = gc.accent.copy(alpha = 0.25f), alpha = 0.8f)
-        )
-        else -> Modifier.glassPanel(
-            shape = PrismalCapsule(),
-            tint = gc.glassTint,
-            tintAlpha = gc.glassTintAlpha * 0.85f,
-            blur = 8.dp,
-            refractionHeight = 8.dp,
-            refractionAmount = 14.dp,
-            depthShadow = null
-        )
-    }
     val contentColor = if (selected) gc.onAccent else gc.label
-    Row(
+    if (LocalGlassFlat.current) {
+        FlatButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            shape = PrismalCapsule(),
+            background = if (selected) gc.accent else gc.label.copy(alpha = 0.08f),
+            contentColor = contentColor,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+            content = { label() }
+        )
+        return
+    }
+    PrismalGlassButton(
+        onClick = { if (enabled) onClick() },
+        backdrop = LocalGlassBackdrop.current,
         modifier = modifier
             .heightIn(min = 34.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+            .graphicsLayer { alpha = if (enabled) 1f else 0.5f },
+        isInteractive = enabled,
+        height = null,
+        tint = if (selected) gc.accent else gc.glassTint,
+        tintAlpha = if (selected) 0.70f else gc.glassTintAlpha * 0.85f,
+        shape = { PrismalCapsule() },
+        blurRadius = 8.dp,
+        refractionHeight = 8.dp,
+        refractionAmount = 14.dp,
+        pressLift = 2.dp,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+        depthShadow = if (selected) {
+            { PrismalDepthShadow(radius = 12.dp, color = gc.accent.copy(alpha = 0.28f)) }
+        } else {
+            null
+        },
+        content = {
+            CompositionLocalProvider(LocalContentColor provides contentColor) {
+                label()
             }
-            .then(glassMod)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled,
-                role = Role.Tab,
-                onClick = onClick
-            )
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        CompositionLocalProvider(LocalContentColor provides contentColor) {
-            label()
         }
-    }
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -954,19 +890,19 @@ fun OutlinedTextField(
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
             if (label != null) {
-                CompositionLocalProvider(LocalContentColor provides gc.secondaryLabel) {
-                    androidx.compose.runtime.CompositionLocalProvider(
-                        androidx.compose.material3.LocalTextStyle provides MaterialTheme.typography.labelMedium
-                    ) { label() }
-                }
+                CompositionLocalProvider(
+                    LocalContentColor provides gc.secondaryLabel,
+                    LocalTextStyle provides MaterialTheme.typography.labelMedium
+                ) { label() }
                 Spacer(Modifier.height(2.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (leadingIcon != null) {
                     CompositionLocalProvider(LocalContentColor provides gc.secondaryLabel) {
-                        Box(Modifier.padding(end = 6.dp).size(22.dp), contentAlignment = Alignment.Center) {
-                            leadingIcon()
-                        }
+                        Box(
+                            modifier = Modifier.padding(end = 6.dp).size(22.dp),
+                            contentAlignment = Alignment.Center
+                        ) { leadingIcon() }
                     }
                 }
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -995,7 +931,7 @@ fun OutlinedTextField(
                         LocalGlassIconButtonPlain provides true,
                         LocalContentColor provides gc.secondaryLabel
                     ) {
-                        Box(Modifier.padding(start = 4.dp), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.padding(start = 4.dp), contentAlignment = Alignment.Center) {
                             trailingIcon()
                         }
                     }
@@ -1042,18 +978,9 @@ fun LinearProgressIndicator(
     val gc = glassColors()
     if (gc == null) {
         if (progress != null) {
-            M3LinearProgressIndicator(
-                progress = progress,
-                modifier = modifier,
-                color = color,
-                trackColor = trackColor
-            )
+            M3LinearProgressIndicator(progress = progress, modifier = modifier, color = color, trackColor = trackColor)
         } else {
-            M3LinearProgressIndicator(
-                modifier = modifier,
-                color = color,
-                trackColor = trackColor
-            )
+            M3LinearProgressIndicator(modifier = modifier, color = color, trackColor = trackColor)
         }
         return
     }
@@ -1103,17 +1030,14 @@ fun CircularProgressIndicator(
                 useCenter = false,
                 style = Stroke(width = stroke, cap = StrokeCap.Round),
                 topLeft = Offset(stroke / 2f, stroke / 2f),
-                size = androidx.compose.ui.geometry.Size(
-                    size.width - stroke,
-                    size.height - stroke
-                )
+                size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
             )
         }
     }
 }
 
 // ---------------------------------------------------------------------------
-// TopAppBar：返回和右侧操作都是独立的圆形/胶囊玻璃按钮，标题居中悬浮
+// TopAppBar：左边一个独立圆形玻璃返回按钮，中间标题，右边独立玻璃操作按钮
 // ---------------------------------------------------------------------------
 
 @Composable
@@ -1125,58 +1049,45 @@ fun TopAppBar(
 ) {
     val gc = glassColors()
     if (gc == null) {
-        M3TopAppBar(
-            title = title,
-            modifier = modifier,
-            navigationIcon = navigationIcon,
-            actions = actions
-        )
+        M3TopAppBar(title = title, modifier = modifier, navigationIcon = navigationIcon, actions = actions)
         return
     }
-    val titleColor = gc.label
-    Box(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
+            modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp),
+            contentAlignment = Alignment.CenterStart
         ) {
-            Box(
-                modifier = Modifier.align(Alignment.CenterStart)
-            ) {
-                CompositionLocalProvider(LocalContentColor provides titleColor) {
-                    navigationIcon()
-                }
+            CompositionLocalProvider(LocalContentColor provides gc.label) {
+                navigationIcon()
             }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = 56.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                CompositionLocalProvider(
-                    LocalContentColor provides titleColor,
-                    androidx.compose.material3.LocalTextStyle provides MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 18.sp,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
-                    )
-                ) {
-                    title()
-                }
-            }
-            Row(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .widthIn(max = 190.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                content = actions
-            )
         }
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            CompositionLocalProvider(
+                LocalContentColor provides gc.label,
+                LocalTextStyle provides MaterialTheme.typography.titleLarge.copy(
+                    fontSize = 18.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                )
+            ) {
+                title()
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            content = actions
+        )
     }
 }
 
@@ -1210,13 +1121,17 @@ fun Scaffold(
         )
         return
     }
+    var topBarHeight by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
     Column(modifier = modifier.fillMaxSize().navigationBarsPadding()) {
-        topBar()
+        Box(modifier = Modifier.onSizeChanged { topBarHeight = it.height }) {
+            topBar()
+        }
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             CompositionLocalProvider(
                 LocalContentColor provides if (contentColor.isSpecified) contentColor else gc.label
             ) {
-                content(PaddingValues(0.dp))
+                content(PaddingValues(top = with(density) { topBarHeight.toDp() }))
             }
         }
         bottomBar()
@@ -1224,8 +1139,27 @@ fun Scaffold(
 }
 
 // ---------------------------------------------------------------------------
-// AlertDialog：独立窗口里用近不透明磨砂面板 + 扁平按钮
+// 弹窗 / 底部面板：全屏 Dialog，面板本身是采样主窗口图层的真玻璃，按钮用扁平样式
 // ---------------------------------------------------------------------------
+
+private val FullScreenDialogProperties = DialogProperties(
+    usePlatformDefaultWidth = false,
+    decorFitsSystemWindows = false
+)
+
+@Composable
+private fun GlassScrim(alpha: Float, onDismiss: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = alpha))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            )
+    )
+}
 
 @Composable
 fun AlertDialog(
@@ -1248,71 +1182,95 @@ fun AlertDialog(
         )
         return
     }
-    Dialog(onDismissRequest = onDismissRequest) {
+    val backdrop = LocalGlassBackdrop.current
+    val density = LocalDensity.current
+    Dialog(onDismissRequest = onDismissRequest, properties = FullScreenDialogProperties) {
+        var entered by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { entered = true }
+        val scale by animateFloatAsState(
+            targetValue = if (entered) 1f else 1.12f,
+            animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
+            label = "dialogIn"
+        )
+        val alpha by animateFloatAsState(
+            targetValue = if (entered) 1f else 0f,
+            animationSpec = tween(160),
+            label = "dialogAlpha"
+        )
         val shape = PrismalRoundedRectangle(34.dp)
-        Column(
-            modifier = modifier
-                .fillMaxWidth()
-                .shadow(26.dp, shape, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.3f))
-                .clip(shape)
-                .background(gc.dialogColor)
-                .border(
-                    width = 1.dp,
-                    color = if (gc.isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.8f),
-                    shape = shape
-                )
-                .padding(horizontal = 22.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            CompositionLocalProvider(
-                LocalGlassColors provides gc,
-                LocalGlassFlat provides true,
-                LocalGlassBackdrop provides com.styropyr0.prismal.sources.emptyGlassSource()
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            GlassScrim(0.28f * alpha, onDismissRequest)
+            Column(
+                modifier = modifier
+                    .widthIn(max = 340.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        this.alpha = alpha
+                    }
+                    .drawPrismalGlass(
+                        backdrop = backdrop,
+                        shape = { shape },
+                        effects = {
+                            applyPrismalGlassEffects(
+                                density = density,
+                                adaptiveLuminance = false,
+                                luminance = 0.5f,
+                                blurRadiusPx = with(density) { 22.dp.toPx() },
+                                refractionHeightPx = with(density) { 18.dp.toPx() },
+                                refractionAmountPx = with(density) { 34.dp.toPx() },
+                                useVibrancy = true
+                            )
+                        },
+                        onDrawSurface = { drawRect(gc.dialogColor.copy(alpha = 0.55f)) }
+                    )
+                    .padding(horizontal = 22.dp, vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (title != null) {
-                    CompositionLocalProvider(
-                        LocalContentColor provides gc.label,
-                        androidx.compose.material3.LocalTextStyle provides MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
-                        )
-                    ) {
-                        Box(contentAlignment = Alignment.Center) { title() }
-                    }
-                }
-                if (text != null) {
-                    Spacer(Modifier.height(10.dp))
-                    CompositionLocalProvider(
-                        LocalContentColor provides gc.secondaryLabel,
-                        androidx.compose.material3.LocalTextStyle provides MaterialTheme.typography.bodyMedium
-                    ) {
-                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                            text()
+                CompositionLocalProvider(LocalGlassFlat provides true) {
+                    if (title != null) {
+                        CompositionLocalProvider(
+                            LocalContentColor provides gc.label,
+                            LocalTextStyle provides MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                            )
+                        ) {
+                            Box(contentAlignment = Alignment.Center) { title() }
                         }
                     }
-                }
-                Spacer(Modifier.height(22.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (dismissButton != null) {
+                    if (text != null) {
+                        Spacer(Modifier.height(10.dp))
+                        CompositionLocalProvider(
+                            LocalContentColor provides gc.secondaryLabel,
+                            LocalTextStyle provides MaterialTheme.typography.bodyMedium
+                        ) {
+                            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                                text()
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(22.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (dismissButton != null) {
+                            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                dismissButton()
+                            }
+                        }
                         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            dismissButton()
+                            confirmButton()
                         }
-                    }
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        confirmButton()
                     }
                 }
             }
         }
     }
 }
-
-// ---------------------------------------------------------------------------
-// ModalBottomSheet：独立窗口，底部弹出，近不透明磨砂面板
-// ---------------------------------------------------------------------------
 
 class AppModalBottomSheetState internal constructor(
     internal val m3: M3SheetState?
@@ -1345,32 +1303,46 @@ fun ModalBottomSheet(
         )
         return
     }
-    Dialog(
-        onDismissRequest = onDismissRequest,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.30f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismissRequest
-                ),
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            val shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)
+    val backdrop = LocalGlassBackdrop.current
+    val density = LocalDensity.current
+    Dialog(onDismissRequest = onDismissRequest, properties = FullScreenDialogProperties) {
+        var entered by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { entered = true }
+        val offset by animateFloatAsState(
+            targetValue = if (entered) 0f else 1f,
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+            label = "sheetIn"
+        )
+        val alpha by animateFloatAsState(
+            targetValue = if (entered) 1f else 0f,
+            animationSpec = tween(180),
+            label = "sheetAlpha"
+        )
+        val shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            GlassScrim(0.30f * alpha, onDismissRequest)
             Column(
                 modifier = modifier
                     .fillMaxWidth()
-                    .shadow(24.dp, shape)
-                    .clip(shape)
-                    .background(gc.sheetColor)
-                    .border(
-                        width = 1.dp,
-                        color = if (gc.isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.8f),
-                        shape = shape
+                    .graphicsLayer {
+                        translationY = offset * size.height
+                        this.alpha = alpha
+                    }
+                    .drawPrismalGlass(
+                        backdrop = backdrop,
+                        shape = { shape },
+                        effects = {
+                            applyPrismalGlassEffects(
+                                density = density,
+                                adaptiveLuminance = false,
+                                luminance = 0.5f,
+                                blurRadiusPx = with(density) { 24.dp.toPx() },
+                                refractionHeightPx = with(density) { 18.dp.toPx() },
+                                refractionAmountPx = with(density) { 34.dp.toPx() },
+                                useVibrancy = true
+                            )
+                        },
+                        onDrawSurface = { drawRect(gc.sheetColor.copy(alpha = 0.55f)) }
                     )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -1388,9 +1360,7 @@ fun ModalBottomSheet(
                 )
                 CompositionLocalProvider(
                     LocalContentColor provides gc.label,
-                    LocalGlassColors provides gc,
-                    LocalGlassFlat provides true,
-                    LocalGlassBackdrop provides com.styropyr0.prismal.sources.emptyGlassSource()
+                    LocalGlassFlat provides true
                 ) {
                     content()
                 }

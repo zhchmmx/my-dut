@@ -48,6 +48,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.zhchmmx.idutmaterial.data.AppearanceStore
+import com.zhchmmx.idutmaterial.data.UiStyle
+import com.zhchmmx.idutmaterial.ui.glass.GlassWebBarHost
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.zhchmmx.idutmaterial.R
@@ -110,6 +113,8 @@ class WebActivity : ComponentActivity(), Diagnosable {
     private lateinit var toolbar: MaterialToolbar
     private lateinit var errorView: LinearLayout
     private lateinit var errorText: TextView
+    /** 液态玻璃模式下的悬浮玻璃顶栏（Material 模式下为 null）。 */
+    private var glassBar: GlassWebBarHost? = null
 
     private var desktopMode = false
     private var weishaoMode = false
@@ -278,6 +283,33 @@ class WebActivity : ComponentActivity(), Diagnosable {
             addView(errorView, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
         setContentView(container)
+
+        if (AppearanceStore.current(this).uiStyle == UiStyle.LIQUID_GLASS) {
+            // 液态玻璃：隐藏原生 Toolbar，网页内容铺满全屏，顶上叠一条悬浮玻璃顶栏。
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            window.statusBarColor = Color.TRANSPARENT
+            toolbar.visibility = View.GONE
+            root.removeView(progressBar)
+            container.addView(
+                progressBar,
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)).apply {
+                    gravity = Gravity.TOP
+                    topMargin = statusBarHeight() + dp(58)
+                }
+            )
+            val host = GlassWebBarHost(
+                activity = this,
+                onBack = { finish() },
+                onMenuItem = { id ->
+                    toolbar.menu.findItem(id)?.let { onMenuItemClicked(it) }
+                    glassBar?.syncMenu(toolbar.menu)
+                }
+            )
+            glassBar = host
+            host.updateTitle(titleText)
+            host.syncMenu(toolbar.menu)
+            host.attach(container)
+        }
 
         setupBackHandling()
         // 官方 InnerBrowser.loadPage：等 CAS 换票和 skey 续期都回来再加载首屏，
@@ -486,7 +518,10 @@ class WebActivity : ComponentActivity(), Diagnosable {
             }
 
             override fun onReceivedTitle(view: WebView, title: String?) {
-                if (!title.isNullOrBlank()) toolbar.title = title
+                if (!title.isNullOrBlank()) {
+                    toolbar.title = title
+                    glassBar?.updateTitle(title)
+                }
             }
 
             override fun onGeolocationPermissionsShowPrompt(
@@ -1227,6 +1262,11 @@ class WebActivity : ComponentActivity(), Diagnosable {
         } catch (_: Exception) {
         }
         super.onDestroy()
+    }
+
+    private fun statusBarHeight(): Int {
+        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (id > 0) resources.getDimensionPixelSize(id) else dp(24)
     }
 
     private fun dp(value: Int): Int =

@@ -27,6 +27,10 @@ import androidx.activity.OnBackPressedCallback
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import android.widget.FrameLayout
+import com.zhchmmx.idutmaterial.data.AppearanceStore
+import com.zhchmmx.idutmaterial.data.UiStyle
+import com.zhchmmx.idutmaterial.ui.glass.GlassWebBarHost
 import com.google.android.material.appbar.MaterialToolbar
 import com.zhchmmx.idutmaterial.R
 import com.zhchmmx.idutmaterial.data.AuthManager
@@ -248,6 +252,8 @@ class SportsWebActivity : ComponentActivity(), Diagnosable {
     private lateinit var progressBar: ProgressBar
     private lateinit var statusText: TextView
     private lateinit var toolbar: MaterialToolbar
+    /** 液态玻璃模式下的悬浮玻璃顶栏（Material 模式下为 null）。 */
+    private var glassBar: GlassWebBarHost? = null
 
     private var loginMode = false
     private var path = SportsPlatform.PATH_PHYSIQUE
@@ -353,7 +359,45 @@ class SportsWebActivity : ComponentActivity(), Diagnosable {
             webView,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         )
-        setContentView(root)
+        if (AppearanceStore.current(this).uiStyle == UiStyle.LIQUID_GLASS) {
+            // 液态玻璃：隐藏原生 Toolbar，网页内容铺满全屏，顶上叠一条悬浮玻璃顶栏。
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            window.statusBarColor = Color.TRANSPARENT
+            toolbar.visibility = View.GONE
+            val container = FrameLayout(this)
+            container.addView(root, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            root.removeView(progressBar)
+            root.removeView(statusText)
+            container.addView(
+                progressBar,
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)).apply {
+                    gravity = Gravity.TOP
+                    topMargin = statusBarHeight() + dp(58)
+                }
+            )
+            container.addView(
+                statusText,
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    gravity = Gravity.TOP
+                    topMargin = statusBarHeight() + dp(61)
+                }
+            )
+            val host = GlassWebBarHost(
+                activity = this,
+                onBack = { finish() },
+                onMenuItem = { id ->
+                    toolbar.menu.findItem(id)?.let { onMenuItemClicked(it) }
+                    glassBar?.syncMenu(toolbar.menu)
+                }
+            )
+            glassBar = host
+            host.updateTitle(title)
+            host.syncMenu(toolbar.menu)
+            host.attach(container)
+            setContentView(container)
+        } else {
+            setContentView(root)
+        }
 
         configureWebView()
         setupBackHandling()
@@ -1137,6 +1181,11 @@ class SportsWebActivity : ComponentActivity(), Diagnosable {
         } catch (_: Exception) {
         }
         super.onDestroy()
+    }
+
+    private fun statusBarHeight(): Int {
+        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (id > 0) resources.getDimensionPixelSize(id) else dp(24)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

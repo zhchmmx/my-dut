@@ -36,20 +36,19 @@ import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import com.zhchmmx.idutmaterial.ui.glass.Button
+import com.zhchmmx.idutmaterial.ui.glass.Card
+import com.zhchmmx.idutmaterial.ui.glass.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import com.zhchmmx.idutmaterial.ui.glass.IconButton
+import com.zhchmmx.idutmaterial.ui.glass.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
+import com.zhchmmx.idutmaterial.ui.glass.OutlinedButton
+import com.zhchmmx.idutmaterial.ui.glass.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import com.zhchmmx.idutmaterial.ui.glass.TextButton
+import com.zhchmmx.idutmaterial.ui.glass.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -207,9 +206,6 @@ private fun CampusRunRoute(
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回")
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
             )
         }
     ) { padding ->
