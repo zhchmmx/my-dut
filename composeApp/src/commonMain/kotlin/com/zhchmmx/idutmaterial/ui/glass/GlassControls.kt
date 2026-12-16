@@ -130,6 +130,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.shape.GenericShape
+import com.zhchmmx.idutmaterial.compat.edgeToEdgeDialogProperties
 
 // ---------------------------------------------------------------------------
 // 基础绘制：静态玻璃面板（输入框这类不带按压交互的容器用）
@@ -1264,10 +1265,7 @@ fun Scaffold(
 // 弹窗 / 底部面板：全屏 Dialog，面板本身是采样主窗口图层的真玻璃，按钮用扁平样式
 // ---------------------------------------------------------------------------
 
-private val FullScreenDialogProperties = DialogProperties(
-    usePlatformDefaultWidth = false,
-    decorFitsSystemWindows = false
-)
+private val FullScreenDialogProperties = edgeToEdgeDialogProperties()
 
 @Composable
 private fun GlassScrim(alpha: Float, onDismiss: () -> Unit) {
