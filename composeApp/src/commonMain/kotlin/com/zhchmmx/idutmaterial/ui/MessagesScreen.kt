@@ -37,13 +37,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.zhchmmx.idutmaterial.ui.theme.AppIconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
+import com.zhchmmx.idutmaterial.ui.theme.AppModalBottomSheet
+import com.zhchmmx.idutmaterial.ui.theme.AppOutlinedButton
+import com.zhchmmx.idutmaterial.ui.theme.AppSurface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.zhchmmx.idutmaterial.ui.theme.AppTextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -148,7 +148,7 @@ fun MessagesScreen(
                         )
                         if (unread > 0) {
                             Spacer(Modifier.width(8.dp))
-                            Surface(
+                            AppSurface(
                                 shape = CircleShape,
                                 color = MaterialTheme.colorScheme.primary
                             ) {
@@ -169,13 +169,13 @@ fun MessagesScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                TextButton(
+                AppTextButton(
                     onClick = { markAllRead() },
                     enabled = unread > 0
                 ) {
                     Text("全部已读")
                 }
-                IconButton(onClick = { localRefresh += 1 }) {
+                AppIconButton(onClick = { localRefresh += 1 }) {
                     Icon(Icons.Outlined.Refresh, contentDescription = "刷新消息")
                 }
             }
@@ -309,7 +309,7 @@ fun MessagesScreen(
 
 @Composable
 private fun NotificationPermissionCard(onEnable: () -> Unit) {
-    Surface(
+    AppSurface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),
         modifier = Modifier.fillMaxWidth()
@@ -330,7 +330,7 @@ private fun NotificationPermissionCard(onEnable: () -> Unit) {
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = onEnable) { Text("开启") }
+            AppTextButton(onClick = onEnable) { Text("开启") }
         }
     }
 }
@@ -358,7 +358,7 @@ private fun MessageLoginCard(onLogin: () -> Unit) {
                 color = MaterialTheme.colorScheme.onPrimaryContainer
             )
             Spacer(Modifier.height(14.dp))
-            OutlinedButton(onClick = onLogin) { Text("去登录") }
+            AppOutlinedButton(onClick = onLogin) { Text("去登录") }
         }
     }
 }
@@ -525,7 +525,7 @@ private fun MessageDetailSheet(message: CampusMessage, onDismiss: () -> Unit) {
         loading = false
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    AppModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -565,7 +565,7 @@ private fun MessageDetailSheet(message: CampusMessage, onDismiss: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                IconButton(onClick = onDismiss) {
+                AppIconButton(onClick = onDismiss) {
                     Icon(Icons.Outlined.Close, contentDescription = "关闭")
                 }
             }
@@ -679,7 +679,7 @@ private fun StructuredBlock(
         }
         if (block.url.isNotBlank()) {
             Spacer(Modifier.height(12.dp))
-            OutlinedButton(
+            AppOutlinedButton(
                 onClick = { onOpenUrl(block.url) },
                 modifier = Modifier.fillMaxWidth()
             ) {

@@ -26,18 +26,18 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.Button
+import com.zhchmmx.idutmaterial.ui.theme.AppButton
 import com.zhchmmx.idutmaterial.ui.theme.AppCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.zhchmmx.idutmaterial.ui.theme.AppIconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.zhchmmx.idutmaterial.ui.theme.AppOutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.zhchmmx.idutmaterial.ui.theme.AppTextButton
 import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -88,12 +88,12 @@ fun VirtualCardScreen(
             AppTopBar(
                 title = { Text("虚拟卡") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    AppIconButton(onClick = onBack) {
                         Icon(Icons.Outlined.ArrowBack, contentDescription = "返回")
                     }
                 },
                 actions = {
-                    IconButton(onClick = onRefresh) {
+                    AppIconButton(onClick = onRefresh) {
                         Icon(Icons.Outlined.Refresh, contentDescription = "刷新二维码")
                     }
                 }
@@ -271,7 +271,7 @@ private fun VirtualCardContent(
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(18.dp))
-        OutlinedButton(onClick = onRefresh, modifier = Modifier.fillMaxWidth()) {
+        AppOutlinedButton(onClick = onRefresh, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text("刷新二维码")
@@ -314,11 +314,11 @@ private fun PaidContent(
             )
         }
         Spacer(Modifier.height(28.dp))
-        Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
+        AppButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
             Text("完成")
         }
         Spacer(Modifier.height(10.dp))
-        OutlinedButton(onClick = onAgain, modifier = Modifier.fillMaxWidth()) {
+        AppOutlinedButton(onClick = onAgain, modifier = Modifier.fillMaxWidth()) {
             Text("再出示一次")
         }
     }
@@ -361,17 +361,17 @@ private fun VirtualCardMessage(
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(24.dp))
-        Button(onClick = onPrimary, modifier = Modifier.fillMaxWidth()) {
+        AppButton(onClick = onPrimary, modifier = Modifier.fillMaxWidth()) {
             Text(primaryText)
         }
         if (onRetry != null && primaryText != "重试") {
             Spacer(Modifier.height(10.dp))
-            OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+            AppOutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
                 Text("重试")
             }
         }
         Spacer(Modifier.height(10.dp))
-        TextButton(onClick = onOpenWeb, modifier = Modifier.fillMaxWidth()) {
+        AppTextButton(onClick = onOpenWeb, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text("打开玉兰卡网页版")

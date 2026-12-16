@@ -18,15 +18,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.Button
+import com.zhchmmx.idutmaterial.ui.theme.AppButton
 import com.zhchmmx.idutmaterial.ui.theme.AppCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.zhchmmx.idutmaterial.ui.theme.AppIconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.zhchmmx.idutmaterial.ui.theme.AppOutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
@@ -158,7 +158,7 @@ private fun SmartXuegongScreen(
             AppTopBar(
                 title = { Text("智慧学工") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    AppIconButton(onClick = onBack) {
                         Icon(Icons.Outlined.ArrowBack, contentDescription = "返回")
                     }
                 }
@@ -211,10 +211,10 @@ private fun SmartXuegongScreen(
                 }
                 Spacer(Modifier.height(18.dp))
                 if (needLogin) {
-                    Button(onClick = onLogin) { Text("去登录") }
+                    AppButton(onClick = onLogin) { Text("去登录") }
                     Spacer(Modifier.height(10.dp))
                 }
-                OutlinedButton(onClick = onRetry) {
+                AppOutlinedButton(onClick = onRetry) {
                     Icon(Icons.Outlined.Refresh, contentDescription = null)
                     Spacer(Modifier.size(6.dp))
                     Text("重新获取")

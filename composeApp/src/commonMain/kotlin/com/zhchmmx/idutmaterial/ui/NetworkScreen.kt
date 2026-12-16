@@ -21,20 +21,20 @@ import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.Button
+import com.zhchmmx.idutmaterial.ui.theme.AppButton
 import com.zhchmmx.idutmaterial.ui.theme.AppCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import com.zhchmmx.idutmaterial.ui.theme.AppFilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.zhchmmx.idutmaterial.ui.theme.AppIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
+import com.zhchmmx.idutmaterial.ui.theme.AppSurface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.zhchmmx.idutmaterial.ui.theme.AppTextButton
 import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -102,15 +102,15 @@ fun NetworkScreen(
             AppTopBar(
                 title = { Text("网络自助") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    AppIconButton(onClick = onBack) {
                         Icon(Icons.Outlined.ArrowBack, contentDescription = "返回")
                     }
                 },
                 actions = {
-                    IconButton(onClick = onRefresh) {
+                    AppIconButton(onClick = onRefresh) {
                         Icon(Icons.Outlined.Refresh, contentDescription = "刷新")
                     }
-                    TextButton(onClick = onOpenWeb) {
+                    AppTextButton(onClick = onOpenWeb) {
                         Icon(Icons.Outlined.OpenInNew, contentDescription = null)
                         Spacer(Modifier.width(4.dp))
                         Text("网页版")
@@ -186,7 +186,7 @@ private fun NetworkContent(
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.weight(1f)
                     )
-                    Surface(
+                    AppSurface(
                         shape = RoundedCornerShape(50),
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.10f)
                     ) {
@@ -303,7 +303,7 @@ private fun NetworkContent(
         }
 
         if (showNetPay) {
-            FilledTonalButton(
+            AppFilledTonalButton(
                 onClick = onNetPay,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -337,8 +337,8 @@ private fun NetworkContent(
                 )
                 if (state.needLogin) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(onClick = onLogin) { Text("去登录") }
-                        TextButton(onClick = onOpenWeb) { Text("网页版登录") }
+                        AppFilledTonalButton(onClick = onLogin) { Text("去登录") }
+                        AppTextButton(onClick = onOpenWeb) { Text("网页版登录") }
                     }
                 }
             }
@@ -420,12 +420,12 @@ private fun FailureNetwork(
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (needLogin) {
-                Button(onClick = onLogin) { Text("去登录") }
-                FilledTonalButton(onClick = onRefresh) { Text("重试") }
+                AppButton(onClick = onLogin) { Text("去登录") }
+                AppFilledTonalButton(onClick = onRefresh) { Text("重试") }
             } else {
-                Button(onClick = onRefresh) { Text("重试") }
+                AppButton(onClick = onRefresh) { Text("重试") }
             }
-            TextButton(onClick = onOpenWeb) { Text("打开网页版") }
+            AppTextButton(onClick = onOpenWeb) { Text("打开网页版") }
         }
     }
 }

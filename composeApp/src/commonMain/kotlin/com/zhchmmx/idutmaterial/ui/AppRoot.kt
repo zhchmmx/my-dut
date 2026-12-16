@@ -13,7 +13,7 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import com.zhchmmx.idutmaterial.ui.theme.AppNavigationBar
-import androidx.compose.material3.NavigationBarItem
+import com.zhchmmx.idutmaterial.ui.theme.AppNavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -177,13 +177,13 @@ fun AppRoot(navigator: Navigator, startTab: Int = 0) {
             AppNavigationBar(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer
             ) {
-                NavigationBarItem(
+                AppNavigationBarItem(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
                     icon = { Icon(Icons.Outlined.Home, contentDescription = null) },
                     label = { Text("首页") }
                 )
-                NavigationBarItem(
+                AppNavigationBarItem(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
                     icon = {
@@ -207,13 +207,13 @@ fun AppRoot(navigator: Navigator, startTab: Int = 0) {
                     },
                     label = { Text("消息") }
                 )
-                NavigationBarItem(
+                AppNavigationBarItem(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
                     icon = { Icon(Icons.Outlined.Widgets, contentDescription = null) },
                     label = { Text("服务") }
                 )
-                NavigationBarItem(
+                AppNavigationBarItem(
                     selected = selectedTab == 3,
                     onClick = { selectedTab = 3 },
                     icon = { Icon(Icons.Outlined.Person, contentDescription = null) },

@@ -24,20 +24,20 @@ import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.Button
+import com.zhchmmx.idutmaterial.ui.theme.AppButton
 import com.zhchmmx.idutmaterial.ui.theme.AppCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import com.zhchmmx.idutmaterial.ui.theme.AppFilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.zhchmmx.idutmaterial.ui.theme.AppIconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.zhchmmx.idutmaterial.ui.theme.AppOutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.zhchmmx.idutmaterial.ui.theme.AppTextButton
 import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -89,15 +89,15 @@ fun CardScreen(
             AppTopBar(
                 title = { Text("玉兰卡") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    AppIconButton(onClick = onBack) {
                         Icon(Icons.Outlined.ArrowBack, contentDescription = "返回")
                     }
                 },
                 actions = {
-                    IconButton(onClick = onRefresh) {
+                    AppIconButton(onClick = onRefresh) {
                         Icon(Icons.Outlined.Refresh, contentDescription = "刷新")
                     }
-                    TextButton(onClick = onOpenWeb) {
+                    AppTextButton(onClick = onOpenWeb) {
                         Icon(
                             Icons.Outlined.OpenInNew,
                             contentDescription = null,
@@ -201,18 +201,18 @@ private fun CardFailure(
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(24.dp))
-        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+        AppButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
             Text("重试")
         }
         Spacer(Modifier.height(10.dp))
-        OutlinedButton(onClick = onOpenWeb, modifier = Modifier.fillMaxWidth()) {
+        AppOutlinedButton(onClick = onOpenWeb, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text("打开官方网页版")
         }
         if (state.needLogin) {
             Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onLogin) {
+            AppTextButton(onClick = onLogin) {
                 Text("账号登录")
             }
         }
@@ -287,7 +287,7 @@ private fun CardContent(
         // 只隐藏本页的「出示虚拟卡」入口；原生虚拟卡页和网页版跳转过来的那条路都不动。
         if (SHOW_VIRTUAL_CARD_ENTRY) {
             Spacer(Modifier.height(22.dp))
-            Button(
+            AppButton(
                 onClick = onVirtualCard,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -314,7 +314,7 @@ private fun CardContent(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            FilledTonalButton(
+            AppFilledTonalButton(
                 onClick = onRecharge,
                 modifier = Modifier.weight(1f)
             ) {
@@ -322,7 +322,7 @@ private fun CardContent(
                 Spacer(Modifier.width(6.dp))
                 Text("充值")
             }
-            OutlinedButton(
+            AppOutlinedButton(
                 onClick = onTransactions,
                 modifier = Modifier.weight(1f)
             ) {

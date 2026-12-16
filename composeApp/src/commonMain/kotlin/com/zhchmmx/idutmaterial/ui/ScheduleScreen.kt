@@ -34,20 +34,20 @@ import androidx.compose.material.icons.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.zhchmmx.idutmaterial.ui.theme.AppAlertDialog
+import com.zhchmmx.idutmaterial.ui.theme.AppButton
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import com.zhchmmx.idutmaterial.ui.theme.AppFilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ModalBottomSheet
+import com.zhchmmx.idutmaterial.ui.theme.AppModalBottomSheet
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.zhchmmx.idutmaterial.ui.theme.AppIconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.zhchmmx.idutmaterial.ui.theme.AppOutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.zhchmmx.idutmaterial.ui.theme.AppTextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
 import androidx.compose.runtime.Composable
@@ -101,15 +101,15 @@ fun ScheduleScreen(
             AppTopBar(
                 title = { Text("我的课表") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    AppIconButton(onClick = onBack) {
                         Icon(Icons.Outlined.ArrowBack, contentDescription = "返回")
                     }
                 },
                 actions = {
-                    IconButton(onClick = onRetry) {
+                    AppIconButton(onClick = onRetry) {
                         Icon(Icons.Outlined.Refresh, contentDescription = "刷新")
                     }
-                    IconButton(onClick = onOpenWeb) {
+                    AppIconButton(onClick = onOpenWeb) {
                         Icon(Icons.Outlined.OpenInNew, contentDescription = "网页版")
                     }
                 }
@@ -197,12 +197,12 @@ private fun FailureState(
         )
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = onRetry) { Text("重试") }
-            OutlinedButton(onClick = onOpenWeb) { Text("网页版") }
+            AppButton(onClick = onRetry) { Text("重试") }
+            AppOutlinedButton(onClick = onOpenWeb) { Text("网页版") }
         }
         if (state.needLogin) {
             Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onLogin) { Text("去登录") }
+            AppTextButton(onClick = onLogin) { Text("去登录") }
         }
     }
 }
@@ -372,7 +372,7 @@ private fun WeekPickerDialog(
     onSelect: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("跳转到周次") },
         text = {
@@ -389,7 +389,7 @@ private fun WeekPickerDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         row.forEach { week ->
-                            FilterChip(
+                            AppFilterChip(
                                 selected = week == activeWeek,
                                 onClick = { onSelect(week) },
                                 label = {
@@ -409,7 +409,7 @@ private fun WeekPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            AppTextButton(onClick = onDismiss) { Text("取消") }
         }
     )
 }
@@ -431,7 +431,7 @@ private fun CourseDetailSheet(
     }
     val weekCount = if (course.weeksAll) null else course.weeks.size
 
-    ModalBottomSheet(
+    AppModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState
     ) {
@@ -468,7 +468,7 @@ private fun CourseDetailSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                IconButton(onClick = onDismiss) {
+                AppIconButton(onClick = onDismiss) {
                     Icon(Icons.Outlined.Close, contentDescription = "关闭")
                 }
             }
@@ -580,7 +580,7 @@ private fun ScheduleHeader(
                 )
             }
             if (currentWeek != null && activeWeek != currentWeek) {
-                TextButton(onClick = { onSelectWeek(currentWeek) }) {
+                AppTextButton(onClick = { onSelectWeek(currentWeek) }) {
                     Text("回到本周")
                 }
             }
@@ -589,7 +589,7 @@ private fun ScheduleHeader(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(
+            AppIconButton(
                 onClick = { onSelectWeek(activeWeek - 1) },
                 enabled = activeWeek > 1
             ) {
@@ -625,7 +625,7 @@ private fun ScheduleHeader(
                     )
                 }
             }
-            IconButton(
+            AppIconButton(
                 onClick = { onSelectWeek(activeWeek + 1) },
                 enabled = activeWeek < maxWeek
             ) {

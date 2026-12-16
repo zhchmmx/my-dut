@@ -17,9 +17,9 @@ import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.zhchmmx.idutmaterial.ui.theme.AppOutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.zhchmmx.idutmaterial.ui.theme.AppTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,7 +84,7 @@ fun ServicesScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                TextButton(onClick = onOpenAllServices) {
+                AppTextButton(onClick = onOpenAllServices) {
                     Icon(
                         imageVector = Icons.Outlined.Apps,
                         contentDescription = null,
@@ -97,7 +97,7 @@ fun ServicesScreen(
         }
 
         item {
-            OutlinedTextField(
+            AppOutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),

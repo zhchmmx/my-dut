@@ -18,8 +18,6 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
@@ -65,14 +63,14 @@ val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
 fun glassOn(): Boolean = LocalUiStyle.current == UiStyle.LIQUID_GLASS
 
 /** 玻璃表面的形状 + 样式。样式按 identity 比较，必须 remember。 */
-private class GlassSkin(val style: GlassStyle, val shape: Shape)
+internal class GlassSkin(val style: GlassStyle, val shape: Shape)
 
 /**
  * @param rounded 布局用的圆角；玻璃会把同样的半径换成 iOS 那种连续圆角。
  * @param tintColor 玻璃的着色。给一个半透明的主题色，既透出背景又保证文字能看清。
  */
 @Composable
-private fun rememberGlassSkin(
+internal fun rememberGlassSkin(
     rounded: RoundedCornerShape,
     tintColor: Color,
     clear: Boolean = false
@@ -97,7 +95,7 @@ private fun rememberGlassSkin(
 }
 
 /** 玻璃模式下卡片的着色：沿用调用方给的容器色，但压成半透明，保住色相又不挡背景。 */
-private fun glassTintOf(containerColor: Color): Color =
+internal fun glassTintOf(containerColor: Color): Color =
     containerColor.copy(alpha = (containerColor.alpha * 0.5f).coerceIn(0.12f, 0.5f))
 
 /**
@@ -187,31 +185,6 @@ fun AppTopBar(
                 actionIconContentColor = colors.actionIconContentColor
             )
         )
-    }
-}
-
-/** 底部导航栏的外壳版本。 */
-@Composable
-fun AppNavigationBar(
-    modifier: Modifier = Modifier,
-    containerColor: Color = NavigationBarDefaults.containerColor,
-    content: @Composable RowScope.() -> Unit
-) {
-    val state = LocalHazeState.current
-    if (!glassOn() || state == null) {
-        NavigationBar(modifier = modifier, containerColor = containerColor, content = content)
-        return
-    }
-    val skin = rememberGlassSkin(
-        RoundedCornerShape(0.dp),
-        MaterialTheme.colorScheme.surface.copy(alpha = 0.38f)
-    )
-    Box(
-        modifier = modifier
-            .clip(skin.shape)
-            .hazeGlass(input = HazeInput.Sources(state), style = skin.style)
-    ) {
-        NavigationBar(containerColor = Color.Transparent, content = content)
     }
 }
 

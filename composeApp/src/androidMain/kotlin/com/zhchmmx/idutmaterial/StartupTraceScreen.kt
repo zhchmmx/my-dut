@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import com.zhchmmx.idutmaterial.ui.theme.AppButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,7 +43,7 @@ fun StartupTraceScreen(trace: String, onContinue: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(20.dp))
-            Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {
+            AppButton(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {
                 Text("继续启动")
             }
         }

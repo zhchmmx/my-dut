@@ -27,9 +27,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.zhchmmx.idutmaterial.ui.theme.AppIconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import com.zhchmmx.idutmaterial.ui.theme.AppSurface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -82,7 +82,7 @@ fun ModuleTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    AppSurface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
         modifier = modifier.clickable(onClick = onClick)
@@ -194,7 +194,7 @@ fun ModuleGrid(
                             modifier = Modifier.fillMaxSize()
                         )
                         if (editMode && onRemove != null) {
-                            Surface(
+                            AppSurface(
                                 shape = CircleShape,
                                 color = MaterialTheme.colorScheme.errorContainer,
                                 modifier = Modifier
@@ -227,7 +227,7 @@ fun EntryRow(
     /** 长按整行：服务列表用它一键加到首页。 */
     onLongClick: (() -> Unit)? = null
 ) {
-    Surface(
+    AppSurface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
         modifier = modifier
@@ -252,7 +252,7 @@ fun EntryRow(
                     )
                     if (module.note != null) {
                         Spacer(Modifier.width(6.dp))
-                        Surface(
+                        AppSurface(
                             shape = RoundedCornerShape(6.dp),
                             color = MaterialTheme.colorScheme.primaryContainer
                         ) {
@@ -274,7 +274,7 @@ fun EntryRow(
                 )
             }
             if (onRemove != null) {
-                IconButton(
+                AppIconButton(
                     onClick = onRemove,
                     modifier = Modifier.size(36.dp)
                 ) {

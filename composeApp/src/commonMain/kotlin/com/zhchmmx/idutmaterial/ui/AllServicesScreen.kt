@@ -30,15 +30,15 @@ import androidx.compose.material.icons.outlined.Login
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.Button
+import com.zhchmmx.idutmaterial.ui.theme.AppButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.zhchmmx.idutmaterial.ui.theme.AppIconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.zhchmmx.idutmaterial.ui.theme.AppOutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
+import com.zhchmmx.idutmaterial.ui.theme.AppSurface
 import androidx.compose.material3.Text
 import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
 import androidx.compose.runtime.Composable
@@ -97,12 +97,12 @@ fun AllServicesScreen(
             AppTopBar(
                 title = { Text("全部服务") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    AppIconButton(onClick = onBack) {
                         Icon(Icons.Outlined.ArrowBack, contentDescription = "返回")
                     }
                 },
                 actions = {
-                    IconButton(
+                    AppIconButton(
                         onClick = onRefresh,
                         enabled = state !is AllServicesUiState.Loading
                     ) {
@@ -192,13 +192,13 @@ private fun FailurePanel(
         )
         Spacer(Modifier.height(20.dp))
         if (state.needLogin) {
-            Button(onClick = onLogin) {
+            AppButton(onClick = onLogin) {
                 Icon(Icons.Outlined.Login, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
                 Text("去登录")
             }
         } else {
-            Button(onClick = onRetry) {
+            AppButton(onClick = onRetry) {
                 Icon(Icons.Outlined.Refresh, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
                 Text("重试")
@@ -250,7 +250,7 @@ private fun ContentList(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(12.dp))
-                Surface(
+                AppSurface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
                 ) {
@@ -262,7 +262,7 @@ private fun ContentList(
                     )
                 }
                 Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = query,
                     onValueChange = onQueryChange,
                     modifier = Modifier.fillMaxWidth(),
@@ -328,7 +328,7 @@ private fun OfficialServiceRow(
 ) {
     val hasUrl = entry.url.startsWith("http")
     val optimized = rememberOptimizedIcon(entry.name)
-    Surface(
+    AppSurface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
         modifier = Modifier
@@ -395,7 +395,7 @@ private fun OfficialServiceRow(
             }
             if (hasUrl) {
                 if (added) {
-                    IconButton(onClick = onRemove) {
+                    AppIconButton(onClick = onRemove) {
                         Icon(
                             imageVector = Icons.Outlined.DeleteOutline,
                             contentDescription = "从服务列表移除",
@@ -403,7 +403,7 @@ private fun OfficialServiceRow(
                         )
                     }
                 } else {
-                    IconButton(onClick = onAdd) {
+                    AppIconButton(onClick = onAdd) {
                         Icon(
                             imageVector = Icons.Outlined.Add,
                             contentDescription = "加入服务列表",

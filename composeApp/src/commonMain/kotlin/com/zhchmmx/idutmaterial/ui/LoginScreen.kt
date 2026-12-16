@@ -21,20 +21,20 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.Button
+import com.zhchmmx.idutmaterial.ui.theme.AppButton
 import com.zhchmmx.idutmaterial.ui.theme.AppCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.zhchmmx.idutmaterial.ui.theme.AppIconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.zhchmmx.idutmaterial.ui.theme.AppOutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.zhchmmx.idutmaterial.ui.theme.AppTextButton
 import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
-import androidx.compose.material3.Surface
+import com.zhchmmx.idutmaterial.ui.theme.AppSurface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -133,7 +133,7 @@ fun LoginScreen(
             AppTopBar(
                 title = { Text("登录") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    AppIconButton(onClick = onBack) {
                         Icon(Icons.Outlined.Close, contentDescription = "关闭")
                     }
                 }
@@ -192,7 +192,7 @@ fun LoginScreen(
                 }
             }
 
-            OutlinedTextField(
+            AppOutlinedTextField(
                 value = studentNumber,
                 onValueChange = { studentNumber = it.trim() },
                 label = { Text("学号 / 一卡通号") },
@@ -201,7 +201,7 @@ fun LoginScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            OutlinedTextField(
+            AppOutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
                 label = { Text("统一身份认证密码") },
@@ -213,7 +213,7 @@ fun LoginScreen(
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 trailingIcon = {
-                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                    AppIconButton(onClick = { passwordVisible = !passwordVisible }) {
                         Icon(
                             imageVector = if (passwordVisible) {
                                 Icons.Outlined.VisibilityOff
@@ -235,7 +235,7 @@ fun LoginScreen(
                 )
             }
 
-            Button(
+            AppButton(
                 onClick = { submitLogin() },
                 enabled = !loading,
                 modifier = Modifier
@@ -285,7 +285,7 @@ fun LoginScreen(
                 }
             }
 
-            TextButton(
+            AppTextButton(
                 onClick = onWebLogin,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -340,7 +340,7 @@ private fun CaptchaDialog(
     }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
+        AppSurface(
             shape = RoundedCornerShape(20.dp),
             tonalElevation = 6.dp
         ) {
@@ -370,7 +370,7 @@ private fun CaptchaDialog(
                 } else {
                     Text("验证码图片加载失败，请点「换一张」")
                 }
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = code,
                     onValueChange = { value ->
                         // 官方 PinView 没有数字过滤，验证码可能是字母+数字；
@@ -395,11 +395,11 @@ private fun CaptchaDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    TextButton(onClick = onRefresh, enabled = !loading) {
+                    AppTextButton(onClick = onRefresh, enabled = !loading) {
                         Text("换一张")
                     }
                     Spacer(Modifier.width(8.dp))
-                    Button(
+                    AppButton(
                         onClick = { onConfirm(code) },
                         enabled = code.length == 4 && !loading
                     ) {

@@ -36,18 +36,18 @@ import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.Button
+import com.zhchmmx.idutmaterial.ui.theme.AppButton
 import com.zhchmmx.idutmaterial.ui.theme.AppCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.zhchmmx.idutmaterial.ui.theme.AppIconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.zhchmmx.idutmaterial.ui.theme.AppOutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.zhchmmx.idutmaterial.ui.theme.AppTextButton
 import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -206,7 +206,7 @@ private fun CampusRunRoute(
             AppTopBar(
                 title = { Text("校园跑") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    AppIconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回")
                     }
                 },
@@ -242,7 +242,7 @@ private fun CampusRunRoute(
 
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(
+                        AppOutlinedButton(
                             onClick = onRefresh,
                             modifier = Modifier.weight(1f)
                         ) {
@@ -250,7 +250,7 @@ private fun CampusRunRoute(
                             Spacer(Modifier.width(6.dp))
                             Text("刷新")
                         }
-                        OutlinedButton(
+                        AppOutlinedButton(
                             onClick = onOpenRunWeb,
                             modifier = Modifier.weight(1f)
                         ) {
@@ -275,7 +275,7 @@ private fun CampusRunRoute(
             }
 
             item {
-                TextButton(onClick = onOpenPhysiqueWeb) {
+                AppTextButton(onClick = onOpenPhysiqueWeb) {
                     Text("打开体质测评网页")
                 }
             }
@@ -332,7 +332,7 @@ private fun LoginCard(error: String?, onLogin: () -> Unit) {
                 color = MaterialTheme.colorScheme.onPrimaryContainer
             )
             Spacer(Modifier.height(14.dp))
-            Button(onClick = onLogin) {
+            AppButton(onClick = onLogin) {
                 Text("登录体育平台")
             }
         }
@@ -713,7 +713,7 @@ private fun GuardRow(
             )
         }
         if (!done) {
-            TextButton(onClick = onClick) { Text(action) }
+            AppTextButton(onClick = onClick) { Text(action) }
         }
     }
 }

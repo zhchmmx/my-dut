@@ -8,10 +8,10 @@ package com.zhchmmx.idutmaterial.compat
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.zhchmmx.idutmaterial.ui.theme.AppAlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.zhchmmx.idutmaterial.ui.theme.AppTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -122,7 +122,7 @@ fun CrashRecordDialog() {
     var text by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { text = CrashRecord.read() }
     val value = text ?: return
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = {},
         title = { Text("上次异常记录") },
         text = {
@@ -135,13 +135,13 @@ fun CrashRecordDialog() {
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            AppTextButton(onClick = {
                 clipboardSet(context, "MyDUT 异常记录", value)
                 toast(context, "已复制")
             }) { Text("复制") }
         },
         dismissButton = {
-            TextButton(onClick = {
+            AppTextButton(onClick = {
                 CrashRecord.clear()
                 text = null
             }) { Text("知道了") }

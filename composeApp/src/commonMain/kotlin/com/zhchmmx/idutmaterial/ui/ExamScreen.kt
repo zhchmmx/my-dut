@@ -18,19 +18,19 @@ import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.Button
+import com.zhchmmx.idutmaterial.ui.theme.AppButton
 import com.zhchmmx.idutmaterial.ui.theme.AppCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.zhchmmx.idutmaterial.ui.theme.AppIconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.zhchmmx.idutmaterial.ui.theme.AppOutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
+import com.zhchmmx.idutmaterial.ui.theme.AppSurface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.zhchmmx.idutmaterial.ui.theme.AppTextButton
 import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -69,15 +69,15 @@ fun ExamScreen(
             AppTopBar(
                 title = { Text("考试安排") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    AppIconButton(onClick = onBack) {
                         Icon(Icons.Outlined.ArrowBack, contentDescription = "返回")
                     }
                 },
                 actions = {
-                    IconButton(onClick = onRefresh) {
+                    AppIconButton(onClick = onRefresh) {
                         Icon(Icons.Outlined.Refresh, contentDescription = "刷新")
                     }
-                    TextButton(onClick = onOpenWeb) {
+                    AppTextButton(onClick = onOpenWeb) {
                         Icon(Icons.Outlined.OpenInNew, contentDescription = null)
                         Spacer(Modifier.width(4.dp))
                         Text("网页版")
@@ -154,12 +154,12 @@ private fun FailureExam(
         )
         Spacer(Modifier.height(22.dp))
         if (state.needLogin) {
-            Button(onClick = onLogin) { Text("重新登录") }
+            AppButton(onClick = onLogin) { Text("重新登录") }
             Spacer(Modifier.height(10.dp))
         }
-        OutlinedButton(onClick = onRefresh) { Text("重新加载") }
+        AppOutlinedButton(onClick = onRefresh) { Text("重新加载") }
         Spacer(Modifier.height(10.dp))
-        TextButton(onClick = onOpenWeb) { Text("打开网页版") }
+        AppTextButton(onClick = onOpenWeb) { Text("打开网页版") }
     }
 }
 
@@ -209,7 +209,7 @@ private fun ExamContent(
                         textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(16.dp))
-                    OutlinedButton(onClick = onOpenWeb) { Text("打开网页版") }
+                    AppOutlinedButton(onClick = onOpenWeb) { Text("打开网页版") }
                 }
             }
         } else {
@@ -285,7 +285,7 @@ private fun ExamCard(record: ExamRecord) {
 @Composable
 private fun StatusPill(status: String) {
     val isAlert = status.contains("取消") || status.contains("延期")
-    Surface(
+    AppSurface(
         shape = RoundedCornerShape(50),
         color = if (isAlert) {
             MaterialTheme.colorScheme.errorContainer

@@ -25,12 +25,12 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.zhchmmx.idutmaterial.ui.theme.AppIconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.zhchmmx.idutmaterial.ui.theme.AppTextButton
 import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -360,7 +360,7 @@ private fun IosWebScreen(route: IosRoute.Web, onBack: () -> Unit) {
                 title = { Text(route.title) },
                 windowInsets = WindowInsets(0, 0, 0, 0),
                 navigationIcon = {
-                    IconButton(onClick = {
+                    AppIconButton(onClick = {
                         // 和 Android 的系统返回一致：先退网页历史，再退页面。
                         if (!controller.goBack()) onBack()
                     }) {
@@ -368,7 +368,7 @@ private fun IosWebScreen(route: IosRoute.Web, onBack: () -> Unit) {
                     }
                 },
                 actions = {
-                    IconButton(onClick = { menuOpen = true }) {
+                    AppIconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Outlined.MoreVert, contentDescription = "更多")
                     }
                     DropdownMenu(
@@ -446,8 +446,8 @@ private fun IosWebScreen(route: IosRoute.Web, onBack: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurface,
                             textAlign = TextAlign.Center
                         )
-                        TextButton(onClick = { controller.reload() }) { Text("重试") }
-                        TextButton(onClick = { controller.openInBrowser() }) { Text("用浏览器打开") }
+                        AppTextButton(onClick = { controller.reload() }) { Text("重试") }
+                        AppTextButton(onClick = { controller.openInBrowser() }) { Text("用浏览器打开") }
                     }
                 }
             }

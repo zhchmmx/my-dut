@@ -22,13 +22,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.zhchmmx.idutmaterial.ui.theme.AppCard
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
+import com.zhchmmx.idutmaterial.ui.theme.AppFilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
+import com.zhchmmx.idutmaterial.ui.theme.AppSlider
+import com.zhchmmx.idutmaterial.ui.theme.AppSwitch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.zhchmmx.idutmaterial.ui.theme.AppTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -106,7 +106,7 @@ fun AppearanceSettings(context: Context) {
             Text("主题", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ThemeMode.entries.forEach { mode ->
-                    FilterChip(
+                    AppFilterChip(
                         selected = current.mode == mode,
                         onClick = { AppearanceStore.update(context) { it.copy(mode = mode) } },
                         label = { Text(mode.label, fontSize = 12.sp) }
@@ -117,7 +117,7 @@ fun AppearanceSettings(context: Context) {
             Text("界面风格", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 UiStyle.entries.forEach { style ->
-                    FilterChip(
+                    AppFilterChip(
                         selected = current.uiStyle == style,
                         onClick = { AppearanceStore.update(context) { it.copy(uiStyle = style) } },
                         label = { Text(style.label, fontSize = 12.sp) }
@@ -165,7 +165,7 @@ fun AppearanceSettings(context: Context) {
             Text("背景", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BackgroundStyle.entries.forEach { style ->
-                    FilterChip(
+                    AppFilterChip(
                         selected = current.style == style,
                         onClick = { AppearanceStore.update(context) { it.copy(style = style) } },
                         label = { Text(style.label, fontSize = 12.sp) }
@@ -199,7 +199,7 @@ fun AppearanceSettings(context: Context) {
             if (current.style == BackgroundStyle.PATTERN) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PatternStyle.entries.forEach { pattern ->
-                        FilterChip(
+                        AppFilterChip(
                             selected = current.pattern == pattern,
                             onClick = { AppearanceStore.update(context) { it.copy(pattern = pattern) } },
                             label = { Text(pattern.label, fontSize = 12.sp) }
@@ -210,7 +210,7 @@ fun AppearanceSettings(context: Context) {
 
             if (current.style == BackgroundStyle.IMAGE) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(
+                    AppTextButton(
                         onClick = {
                             pickAndSave()
                         },
@@ -219,8 +219,8 @@ fun AppearanceSettings(context: Context) {
                         Text(if (current.imagePath == null) "选择图片" else "换一张")
                     }
                     if (current.imagePath != null) {
-                        TextButton(onClick = { editorOpen = true }) { Text("调整位置") }
-                        TextButton(
+                        AppTextButton(onClick = { editorOpen = true }) { Text("调整位置") }
+                        AppTextButton(
                             onClick = {
                                 BackgroundImageStore.clear(context)
                                 AppearanceStore.update(context) {
@@ -251,7 +251,7 @@ fun AppearanceSettings(context: Context) {
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
-                Slider(
+                AppSlider(
                     value = current.opacity.toFloat(),
                     onValueChange = { value ->
                         AppearanceStore.update(context) { it.copy(opacity = value.toInt()) }
@@ -265,7 +265,7 @@ fun AppearanceSettings(context: Context) {
                             "模糊 ${current.blurRadius}dp（0 为不模糊）",
                             style = MaterialTheme.typography.bodyMedium
                         )
-                        Slider(
+                        AppSlider(
                             value = current.blurRadius.toFloat(),
                             onValueChange = { value ->
                                 AppearanceStore.update(context) { it.copy(blurRadius = value.toInt()) }
@@ -287,13 +287,13 @@ fun AppearanceSettings(context: Context) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Switch(
+                AppSwitch(
                     checked = optimizedIcons,
                     onCheckedChange = { AppSettings.setOptimizedIconsEnabled(context, it) }
                 )
             }
 
-            TextButton(
+            AppTextButton(
                 onClick = {
                     AppearanceStore.update(context) {
                         Appearance(

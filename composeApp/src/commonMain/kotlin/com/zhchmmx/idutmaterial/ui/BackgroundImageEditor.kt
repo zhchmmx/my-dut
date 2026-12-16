@@ -21,11 +21,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
+import com.zhchmmx.idutmaterial.ui.theme.AppSlider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.zhchmmx.idutmaterial.ui.theme.AppSwitch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.zhchmmx.idutmaterial.ui.theme.AppTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -131,11 +131,11 @@ fun BackgroundImageEditor(
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onCancel) { Text("取消") }
+                    AppTextButton(onClick = onCancel) { Text("取消") }
                     Spacer(Modifier.weight(1f))
                     Text("调整背景", fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { onSave(scale, offsetX, offsetY, blurRadius.toInt()) }) {
+                    AppTextButton(onClick = { onSave(scale, offsetX, offsetY, blurRadius.toInt()) }) {
                         Text("保存")
                     }
                 }
@@ -152,7 +152,7 @@ fun BackgroundImageEditor(
                         "模糊 ${blurRadius.toInt()}dp",
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    Slider(
+                    AppSlider(
                         value = blurRadius,
                         onValueChange = { blurRadius = it },
                         valueRange = 0f..30f
@@ -169,12 +169,12 @@ fun BackgroundImageEditor(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.weight(1f))
-                        TextButton(onClick = {
+                        AppTextButton(onClick = {
                             scale = 1f
                             offsetX = 0f
                             offsetY = 0f
                         }) { Text("复位") }
-                        Switch(checked = showMock, onCheckedChange = { showMock = it })
+                        AppSwitch(checked = showMock, onCheckedChange = { showMock = it })
                     }
                 }
             }

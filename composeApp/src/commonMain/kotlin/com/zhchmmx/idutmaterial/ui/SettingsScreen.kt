@@ -33,14 +33,14 @@ import androidx.compose.material3.AlertDialog
 import com.zhchmmx.idutmaterial.ui.theme.AppCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.zhchmmx.idutmaterial.ui.theme.AppFilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.zhchmmx.idutmaterial.ui.theme.AppIconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.zhchmmx.idutmaterial.ui.theme.AppOutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import com.zhchmmx.idutmaterial.ui.theme.AppSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.zhchmmx.idutmaterial.ui.theme.AppTopBar
@@ -100,7 +100,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             AppTopBar(
                 title = { Text("设置") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    AppIconButton(onClick = onBack) {
                         Icon(Icons.Outlined.ArrowBack, contentDescription = "返回")
                     }
                 }
@@ -171,7 +171,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Campus.entries.forEach { option ->
-                                FilterChip(
+                                AppFilterChip(
                                     selected = campus == option,
                                     onClick = {
                                         if (campus != option) AppSettings.setCampus(context, option)
@@ -514,7 +514,7 @@ private fun ToggleRow(
             )
         }
         Spacer(Modifier.width(8.dp))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        AppSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -593,12 +593,12 @@ private fun PermissionCard(
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!notificationsAllowed) {
-                    OutlinedButton(onClick = onOpenNotificationSettings) {
+                    AppOutlinedButton(onClick = onOpenNotificationSettings) {
                         Text("开启通知")
                     }
                 }
                 if (!exactAlarmsAllowed) {
-                    OutlinedButton(onClick = onOpenExactAlarmSettings) {
+                    AppOutlinedButton(onClick = onOpenExactAlarmSettings) {
                         Text("允许精确提醒")
                     }
                 }

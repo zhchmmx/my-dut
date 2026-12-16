@@ -25,13 +25,13 @@ import androidx.compose.material.icons.outlined.SystemUpdateAlt
 import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Wifi
-import androidx.compose.material3.Button
+import com.zhchmmx.idutmaterial.ui.theme.AppButton
 import com.zhchmmx.idutmaterial.ui.theme.AppCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Surface
+import com.zhchmmx.idutmaterial.ui.theme.AppSurface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -487,7 +487,7 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Spacer(Modifier.height(14.dp))
-                        Button(onClick = onLogin) {
+                        AppButton(onClick = onLogin) {
                             Text("去登录")
                         }
                     }
@@ -600,7 +600,7 @@ private fun UpdateBannerCard(state: UpdateBannerState) {
     var notesCanExpand by remember(version) { mutableStateOf(false) }
     val noteText = notes.ifBlank { "新版本已发布。" }
 
-    Surface(
+    AppSurface(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = !downloading) {
@@ -695,7 +695,7 @@ private fun HomeNetworkCard(
     hint: String,
     onClick: () -> Unit
 ) {
-    Surface(
+    AppSurface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
         modifier = Modifier
@@ -706,7 +706,7 @@ private fun HomeNetworkCard(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
+            AppSurface(
                 shape = RoundedCornerShape(50),
                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
             ) {
@@ -775,7 +775,7 @@ private fun HomeInfoCard(
     emphasized: Boolean,
     onClick: () -> Unit
 ) {
-    Surface(
+    AppSurface(
         shape = RoundedCornerShape(22.dp),
         color = if (emphasized) {
             MaterialTheme.colorScheme.primaryContainer
@@ -826,7 +826,7 @@ private fun HomeInfoCard(
             )
             if (!badge.isNullOrBlank()) {
                 Spacer(Modifier.height(8.dp))
-                Surface(
+                AppSurface(
                     shape = RoundedCornerShape(8.dp),
                     color = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.10f)
                     else MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)

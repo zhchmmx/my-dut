@@ -4,11 +4,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
+import com.zhchmmx.idutmaterial.ui.theme.AppAlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.zhchmmx.idutmaterial.ui.theme.AppTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -25,7 +25,7 @@ fun UpdateDialog(
     when (state) {
         UpdateUiState.Idle, UpdateUiState.Checking -> Unit
 
-        is UpdateUiState.Available -> AlertDialog(
+        is UpdateUiState.Available -> AppAlertDialog(
             onDismissRequest = onDismiss,
             title = { Text("发现新版本 ${state.info.version}") },
             text = {
@@ -45,16 +45,16 @@ fun UpdateDialog(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { onDownload(state.info) }) {
+                AppTextButton(onClick = { onDownload(state.info) }) {
                     Text(if (platformSupportsSilentUpdate) "下载并安装" else "前往下载")
                 }
             },
             dismissButton = {
-                TextButton(onClick = onDismiss) { Text("稍后") }
+                AppTextButton(onClick = onDismiss) { Text("稍后") }
             }
         )
 
-        is UpdateUiState.Downloading -> AlertDialog(
+        is UpdateUiState.Downloading -> AppAlertDialog(
             onDismissRequest = {},
             title = { Text("正在下载更新") },
             text = {
@@ -81,7 +81,7 @@ fun UpdateDialog(
             confirmButton = {}
         )
 
-        is UpdateUiState.NoUpdate -> AlertDialog(
+        is UpdateUiState.NoUpdate -> AppAlertDialog(
             onDismissRequest = onDismiss,
             title = { Text("已是最新版本") },
             text = {
@@ -91,18 +91,18 @@ fun UpdateDialog(
                 )
             },
             confirmButton = {
-                TextButton(onClick = onDismiss) { Text("知道了") }
+                AppTextButton(onClick = onDismiss) { Text("知道了") }
             }
         )
 
-        is UpdateUiState.Error -> AlertDialog(
+        is UpdateUiState.Error -> AppAlertDialog(
             onDismissRequest = onDismiss,
             title = { Text("更新没有完成") },
             text = {
                 Text(state.message, style = MaterialTheme.typography.bodyMedium)
             },
             confirmButton = {
-                TextButton(onClick = onDismiss) { Text("知道了") }
+                AppTextButton(onClick = onDismiss) { Text("知道了") }
             }
         )
     }

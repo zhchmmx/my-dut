@@ -24,15 +24,15 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.SystemUpdate
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.zhchmmx.idutmaterial.ui.theme.AppAlertDialog
+import com.zhchmmx.idutmaterial.ui.theme.AppButton
 import com.zhchmmx.idutmaterial.ui.theme.AppCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.zhchmmx.idutmaterial.ui.theme.AppTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -122,7 +122,7 @@ fun ProfileScreen(
                         )
                     }
                     if (!loggedIn) {
-                        Button(onClick = onLogin) {
+                        AppButton(onClick = onLogin) {
                             Text("登录")
                         }
                     }
@@ -229,12 +229,12 @@ fun ProfileScreen(
     }
 
     if (showLogoutDialog) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { showLogoutDialog = false },
             title = { Text("退出登录？") },
             text = { Text("会清除本机保存的登录令牌与所有 Cookie，下次打开各系统需要重新登录。") },
             confirmButton = {
-                TextButton(
+                AppTextButton(
                     onClick = {
                         showLogoutDialog = false
                         AuthManager.clear(context) { onLoggedOut() }
@@ -242,7 +242,7 @@ fun ProfileScreen(
                 ) { Text("退出") }
             },
             dismissButton = {
-                TextButton(onClick = { showLogoutDialog = false }) { Text("取消") }
+                AppTextButton(onClick = { showLogoutDialog = false }) { Text("取消") }
             }
         )
     }
