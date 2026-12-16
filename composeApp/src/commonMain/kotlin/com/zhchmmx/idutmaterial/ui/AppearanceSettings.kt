@@ -20,15 +20,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import com.zhchmmx.idutmaterial.ui.glass.Card
+import com.zhchmmx.idutmaterial.ui.glass.CardDefaults
+import com.zhchmmx.idutmaterial.ui.glass.FilterChip
+import com.zhchmmx.idutmaterial.ui.glass.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
+import com.zhchmmx.idutmaterial.ui.glass.Slider
+import com.zhchmmx.idutmaterial.ui.glass.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.zhchmmx.idutmaterial.ui.glass.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -101,6 +101,17 @@ fun AppearanceSettings(context: Context) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+
+            Text("界面风格", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.zhchmmx.idutmaterial.data.UiStyle.entries.forEach { uiStyle ->
+                    FilterChip(
+                        selected = current.uiStyle == uiStyle,
+                        onClick = { AppearanceStore.update(context) { it.copy(uiStyle = uiStyle) } },
+                        label = { Text(uiStyle.label, fontSize = 12.sp) }
+                    )
+                }
+            }
 
             Text("主题", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -276,6 +287,7 @@ fun AppearanceSettings(context: Context) {
                 onClick = {
                     AppearanceStore.update(context) {
                         Appearance(
+                            uiStyle = it.uiStyle,
                             imagePath = it.imagePath,
                             mode = it.mode,
                             accent = if (com.zhchmmx.idutmaterial.compat.supportsWallpaperAccent) {

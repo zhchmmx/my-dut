@@ -18,11 +18,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import com.zhchmmx.idutmaterial.ui.glass.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import com.zhchmmx.idutmaterial.ui.glass.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.zhchmmx.idutmaterial.ui.glass.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +58,9 @@ fun AccentColorPickerDialog(
     val picked = Color(AndroidColor.HSVToColor(floatArrayOf(hue, saturation, brightness)))
 
     Dialog(onDismissRequest = onDismiss) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.zhchmmx.idutmaterial.ui.glass.LocalGlassFlat provides true
+        ) {
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -160,6 +163,7 @@ fun AccentColorPickerDialog(
                     }
                 }
             }
+        }
         }
     }
 }

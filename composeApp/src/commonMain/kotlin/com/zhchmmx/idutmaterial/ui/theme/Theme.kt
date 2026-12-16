@@ -3,6 +3,11 @@ package com.zhchmmx.idutmaterial.ui.theme
 import com.zhchmmx.idutmaterial.compat.PlatformContext as Context
 import com.zhchmmx.idutmaterial.compat.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -19,6 +24,9 @@ import com.zhchmmx.idutmaterial.compat.dynamicScheme
 import com.zhchmmx.idutmaterial.data.AccentColor
 import com.zhchmmx.idutmaterial.data.AppearanceStore
 import com.zhchmmx.idutmaterial.data.ThemeMode
+import com.zhchmmx.idutmaterial.data.UiStyle
+import com.styropyr0.prismal.sources.prismalGlassLayer
+import com.styropyr0.prismal.sources.rememberPrismalGlassLayer
 
 val DutBlue = Color(0xFF0056A6)
 val DutBlueDark = Color(0xFFA8C8FF)
@@ -91,6 +99,45 @@ fun IdutTheme(
             withAccent(base, Color(appearance.customAccent), dark)
 
         else -> withAccent(base, Color(appearance.accent.argb), dark)
+    }
+
+    if (appearance.uiStyle == UiStyle.LIQUID_GLASS) {
+        // 液态玻璃主题：整个界面的底是一张氛围渐变图（+ 用户自定义花纹/壁纸），
+        // 录进 Prismal 的图层里，所有玻璃控件都采样这层做模糊/折射。
+        val glass = remember(dark, colorScheme.primary) {
+            com.zhchmmx.idutmaterial.ui.glass.glassColorsFor(dark, colorScheme.primary)
+        }
+        val backdrop = rememberPrismalGlassLayer()
+        SideEffect {
+            applySystemBars(context, dark, glass.systemBarColor)
+        }
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .prismalGlassLayer(backdrop)
+            ) {
+                com.zhchmmx.idutmaterial.ui.glass.GlassAmbientBackground(
+                    modifier = Modifier.fillMaxSize(),
+                    dark = dark,
+                    accent = colorScheme.primary
+                )
+                BackgroundLayer(appearance)
+            }
+            CompositionLocalProvider(
+                com.zhchmmx.idutmaterial.ui.glass.LocalGlassColors provides glass,
+                com.zhchmmx.idutmaterial.ui.glass.LocalGlassBackdrop provides backdrop,
+                androidx.compose.foundation.LocalIndication provides com.zhchmmx.idutmaterial.ui.glass.GlassNoIndication,
+                androidx.compose.material3.LocalContentColor provides glass.label
+            ) {
+                MaterialTheme(
+                    colorScheme = colorScheme,
+                    typography = MaterialTheme.typography,
+                    content = content
+                )
+            }
+        }
+        return
     }
 
     SideEffect {

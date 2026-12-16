@@ -41,6 +41,13 @@ fun AppBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.(
     val appearance = AppearanceStore.state(context).value
     // 必须自己铺一层不透明底色：底下的 Scaffold 是透明的，而窗口背景来自 XML 主题，
     // 系统暗色时会解析成深色。图片没盖满屏幕时就会露出这层"黑底"。
+    if (com.zhchmmx.idutmaterial.ui.glass.LocalGlassColors.current != null) {
+        // 液态玻璃模式：底色和用户壁纸已经在 Theme 的玻璃采样层里画过了，这里只负责放内容。
+        Box(modifier = modifier.fillMaxSize()) {
+            content()
+        }
+        return
+    }
     Box(
         modifier = modifier
             .fillMaxSize()

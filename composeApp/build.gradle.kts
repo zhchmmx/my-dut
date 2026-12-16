@@ -45,6 +45,8 @@ kotlin {
             implementation("com.russhwolf:multiplatform-settings-no-arg:1.3.0")
             implementation("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.9.0")
             implementation("sh.calvin.reorderable:reorderable:3.1.0")
+            // 液态玻璃主题（PrismalAGSL，MIT）
+            implementation("com.github.styropyr0.PrismalAGSL:Prismal:v1.0.8")
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
@@ -89,8 +91,8 @@ android {
         minSdk = 26
         targetSdk = 34
         // 工具链升级后的测试版；只有版本号和构建配置变化，业务代码零改动。
-        versionCode = 10903
-        versionName = "1.9.3-test"
+        versionCode = 10909
+        versionName = "1.9.9-prismal-test"
     }
 
     signingConfigs {
