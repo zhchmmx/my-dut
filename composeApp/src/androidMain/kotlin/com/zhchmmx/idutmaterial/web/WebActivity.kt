@@ -51,6 +51,9 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.zhchmmx.idutmaterial.data.AppearanceStore
 import com.zhchmmx.idutmaterial.data.UiStyle
 import com.zhchmmx.idutmaterial.ui.glass.GlassWebBarHost
+import com.zhchmmx.idutmaterial.ui.glass.glassColorsForContext
+import com.zhchmmx.idutmaterial.ui.glass.glassWebBackgroundColor
+import androidx.compose.ui.graphics.toArgb
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.zhchmmx.idutmaterial.R
@@ -288,6 +291,19 @@ class WebActivity : ComponentActivity(), Diagnosable {
             // 液态玻璃：隐藏原生 Toolbar，网页内容铺满全屏，顶上叠一条悬浮玻璃顶栏。
             WindowCompat.setDecorFitsSystemWindows(window, false)
             window.statusBarColor = Color.TRANSPARENT
+            // 状态栏图标和顶栏后面的底色都按应用自己的亮暗来（不是系统的夜间模式）
+            val gc = glassColorsForContext(this)
+            val glassBg = glassWebBackgroundColor(this)
+            WindowInsetsControllerCompat(window, window.decorView).apply {
+                isAppearanceLightStatusBars = !gc.isDark
+                isAppearanceLightNavigationBars = !gc.isDark
+            }
+            window.navigationBarColor = glassBg
+            container.setBackgroundColor(glassBg)
+            root.setBackgroundColor(glassBg)
+            webView.setBackgroundColor(glassBg)
+            errorView.setBackgroundColor(glassBg)
+            runCatching { errorText.setTextColor(gc.label.toArgb()) }
             toolbar.visibility = View.GONE
             // 网页内容从悬浮顶栏下面开始，避免最上面一截被顶栏挡住。
             root.setPadding(0, statusBarHeight() + dp(58), 0, 0)

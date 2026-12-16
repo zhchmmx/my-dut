@@ -1,6 +1,8 @@
 package com.zhchmmx.idutmaterial.ui.glass
 
 import android.app.Activity
+import android.content.Context
+import android.content.res.Configuration
 import android.view.Gravity
 import android.view.Menu
 import android.view.View
@@ -44,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ComposeView
@@ -63,6 +66,7 @@ import com.styropyr0.prismal.shapes.PrismalCapsule
 import com.styropyr0.prismal.shapes.PrismalRoundedRectangle
 import com.styropyr0.prismal.sources.prismalGlassLayer
 import com.styropyr0.prismal.sources.rememberPrismalGlassLayer
+import com.zhchmmx.idutmaterial.compat.ProvideAppDarkTheme
 import com.zhchmmx.idutmaterial.data.AccentColor
 import com.zhchmmx.idutmaterial.data.AppearanceStore
 import com.zhchmmx.idutmaterial.data.ThemeMode
@@ -87,6 +91,29 @@ private fun rememberGlassColors(): GlassColors {
         else -> Color(appearance.accent.argb)
     }
     return glassColorsFor(dark, accent)
+}
+
+/** 非 Compose 环境（Activity 里设窗口/背景色）用的玻璃色板，亮暗按应用自己的主题模式算。 */
+fun glassColorsForContext(context: Context): GlassColors {
+    val appearance = AppearanceStore.current(context)
+    val dark = when (appearance.mode) {
+        ThemeMode.SYSTEM -> (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+    val accent = when (appearance.accent) {
+        AccentColor.CUSTOM -> Color(appearance.customAccent)
+        AccentColor.WALLPAPER -> DutBlueFallback
+        else -> Color(appearance.accent.argb)
+    }
+    return glassColorsFor(dark, accent)
+}
+
+/** 网页页顶栏后面那块底色（氛围底图的主底色），按应用主题亮暗取。 */
+fun glassWebBackgroundColor(context: Context): Int {
+    val gc = glassColorsForContext(context)
+    return glassAmbientBaseColor(gc.isDark, gc.accent).toArgb()
 }
 
 @Composable
@@ -130,6 +157,7 @@ private fun GlassWebBarContent(
 ) {
     val gc = rememberGlassColors()
     val layer = rememberPrismalGlassLayer()
+    ProvideAppDarkTheme(gc.isDark) {
     Box(modifier = Modifier.fillMaxWidth()) {
         // 只录背景：顶部渐隐遮罩 + 一点强调色光晕，玻璃按钮折射的就是这层。
         Box(modifier = Modifier.matchParentSize().prismalGlassLayer(layer)) {
@@ -198,6 +226,7 @@ private fun GlassWebBarContent(
             }
         }
     }
+    }
 }
 
 /** 三点菜单：盖在网页上的全屏覆盖层，面板从右上角按钮位置放大弹出。 */
@@ -223,6 +252,7 @@ private fun GlassWebMenuOverlayBody(
     val gc = rememberGlassColors()
     val density = LocalDensity.current
     val layer = rememberPrismalGlassLayer()
+    ProvideAppDarkTheme(gc.isDark) {
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
     val scale by animateFloatAsState(
@@ -299,6 +329,7 @@ private fun GlassWebMenuOverlayBody(
                 )
             }
         }
+    }
     }
 }
 

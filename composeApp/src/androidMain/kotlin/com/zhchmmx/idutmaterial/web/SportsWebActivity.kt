@@ -3,6 +3,7 @@ package com.zhchmmx.idutmaterial.web
 import android.annotation.SuppressLint
 import android.content.res.Configuration
 import android.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import android.net.Uri
 import android.util.Base64
 import android.os.Bundle
@@ -31,6 +32,8 @@ import android.widget.FrameLayout
 import com.zhchmmx.idutmaterial.data.AppearanceStore
 import com.zhchmmx.idutmaterial.data.UiStyle
 import com.zhchmmx.idutmaterial.ui.glass.GlassWebBarHost
+import com.zhchmmx.idutmaterial.ui.glass.glassColorsForContext
+import com.zhchmmx.idutmaterial.ui.glass.glassWebBackgroundColor
 import com.google.android.material.appbar.MaterialToolbar
 import com.zhchmmx.idutmaterial.R
 import com.zhchmmx.idutmaterial.data.AuthManager
@@ -363,10 +366,21 @@ class SportsWebActivity : ComponentActivity(), Diagnosable {
             // 液态玻璃：隐藏原生 Toolbar，网页内容铺满全屏，顶上叠一条悬浮玻璃顶栏。
             WindowCompat.setDecorFitsSystemWindows(window, false)
             window.statusBarColor = Color.TRANSPARENT
+            // 状态栏图标和顶栏后面的底色都按应用自己的亮暗来（不是系统的夜间模式）
+            val gc = glassColorsForContext(this)
+            val glassBg = glassWebBackgroundColor(this)
+            WindowInsetsControllerCompat(window, window.decorView).apply {
+                isAppearanceLightStatusBars = !gc.isDark
+                isAppearanceLightNavigationBars = !gc.isDark
+            }
+            window.navigationBarColor = glassBg
+            runCatching { statusText.setTextColor(gc.secondaryLabel.toArgb()) }
             toolbar.visibility = View.GONE
             // 网页内容从悬浮顶栏下面开始，避免最上面一截被顶栏挡住。
             root.setPadding(0, statusBarHeight() + dp(58), 0, 0)
-            val container = FrameLayout(this)
+            val container = FrameLayout(this).apply { setBackgroundColor(glassBg) }
+            root.setBackgroundColor(glassBg)
+            webView.setBackgroundColor(glassBg)
             container.addView(root, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             root.removeView(progressBar)
             root.removeView(statusText)

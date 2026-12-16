@@ -111,6 +111,7 @@ fun IdutTheme(
         SideEffect {
             applySystemBars(context, dark, glass.systemBarColor)
         }
+        com.zhchmmx.idutmaterial.compat.ProvideAppDarkTheme(dark) {
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
@@ -136,6 +137,7 @@ fun IdutTheme(
                     content = content
                 )
             }
+        }
         }
         return
     }

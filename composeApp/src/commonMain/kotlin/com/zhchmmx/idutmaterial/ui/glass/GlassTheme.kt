@@ -140,6 +140,10 @@ private fun hueShift(color: Color, degrees: Float): Color {
     )
 }
 
+/** 氛围底图的主底色：亮色是带一点强调色的近白，深色是带一点强调色的近黑。 */
+fun glassAmbientBaseColor(dark: Boolean, accent: Color): Color =
+    if (dark) lerpColor(Color(0xFF07080C), accent, 0.12f) else lerpColor(Color(0xFFF5F7FB), accent, 0.10f)
+
 /**
  * 液态玻璃模式的氛围底图：柔和渐变 + 几个彩色光斑。
  * 玻璃控件折射的就是这一层（以及用户自己配的花纹/壁纸），所以光斑要铺得有层次。
@@ -151,7 +155,7 @@ fun GlassAmbientBackground(modifier: Modifier = Modifier, dark: Boolean, accent:
         val w = size.width
         val h = size.height
         if (dark) {
-            val base = lerpColor(Color(0xFF07080C), accent, 0.12f)
+            val base = glassAmbientBaseColor(true, accent)
             val baseMid = lerpColor(Color(0xFF0B0D14), accent, 0.20f)
             drawRect(
                 brush = Brush.linearGradient(
@@ -192,7 +196,7 @@ fun GlassAmbientBackground(modifier: Modifier = Modifier, dark: Boolean, accent:
             drawRect(
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        lerpColor(Color(0xFFF5F7FB), accent, 0.10f),
+                        glassAmbientBaseColor(false, accent),
                         lerpColor(Color(0xFFF7F5FC), accent, 0.07f),
                         lerpColor(Color(0xFFF2F8FB), accent, 0.10f)
                     ),
