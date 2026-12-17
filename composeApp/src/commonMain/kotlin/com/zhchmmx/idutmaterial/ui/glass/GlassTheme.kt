@@ -86,7 +86,7 @@ fun glassColorsFor(dark: Boolean, accent: Color): GlassColors {
         accent = resolvedAccent,
         onAccent = onAccent,
         glassTint = Color.White,
-        glassTintAlpha = 0.26f,
+        glassTintAlpha = 0.52f,
         dialogColor = Color(0xFFF7F8FC).copy(alpha = 0.96f),
         sheetColor = Color(0xFFF8F9FD).copy(alpha = 0.97f),
         fieldTintAlpha = 0.34f,
@@ -206,28 +206,28 @@ fun GlassAmbientBackground(modifier: Modifier = Modifier, dark: Boolean, accent:
             )
             drawRect(
                 brush = Brush.radialGradient(
-                    colors = listOf(accent.copy(alpha = 0.38f), accent.copy(alpha = 0.08f), Color.Transparent),
+                    colors = listOf(accent.copy(alpha = 0.20f), accent.copy(alpha = 0.06f), Color.Transparent),
                     center = Offset(w * 0.08f, h * 0.10f),
                     radius = w * 1.05f
                 )
             )
             drawRect(
                 brush = Brush.radialGradient(
-                    colors = listOf(hueShift(accent, 28f).copy(alpha = 0.40f), Color.Transparent),
+                    colors = listOf(hueShift(accent, 28f).copy(alpha = 0.22f), Color.Transparent),
                     center = Offset(w * 0.90f, h * 0.28f),
                     radius = w * 0.78f
                 )
             )
             drawRect(
                 brush = Brush.radialGradient(
-                    colors = listOf(lerpColor(accent, Color.White, 0.42f).copy(alpha = 0.42f), Color.Transparent),
+                    colors = listOf(lerpColor(accent, Color.White, 0.42f).copy(alpha = 0.34f), Color.Transparent),
                     center = Offset(w * 0.20f, h * 0.72f),
                     radius = w * 0.80f
                 )
             )
             drawRect(
                 brush = Brush.radialGradient(
-                    colors = listOf(hueShift(accent, -26f).copy(alpha = 0.32f), Color.Transparent),
+                    colors = listOf(hueShift(accent, -26f).copy(alpha = 0.26f), Color.Transparent),
                     center = Offset(w * 0.88f, h * 0.92f),
                     radius = w * 0.74f
                 )
