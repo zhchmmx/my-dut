@@ -474,9 +474,9 @@ fun HomeScreen(
                 onOpenExam = openExam,
                 onOpenEcard = openEcard,
                 onOpenNetwork = { networkModule?.let(onOpenModule) },
-                onResize = { id ->
+                onResize = { id, target ->
                     updateWidgets(widgets.map { w ->
-                        if (w.id == id) w.copy(size = w.size.next()) else w
+                        if (w.id == id) w.copy(size = target) else w
                     })
                 },
                 onRemove = { id -> updateWidgets(widgets.filterNot { it.id == id }) },

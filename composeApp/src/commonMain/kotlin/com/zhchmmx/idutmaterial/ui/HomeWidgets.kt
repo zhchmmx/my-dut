@@ -1,5 +1,7 @@
 package com.zhchmmx.idutmaterial.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +23,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,6 +40,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -46,6 +50,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,6 +64,7 @@ import com.zhchmmx.idutmaterial.ui.glass.CardDefaults
 import com.zhchmmx.idutmaterial.ui.glass.ModalBottomSheet
 import com.zhchmmx.idutmaterial.ui.glass.Surface
 import com.zhchmmx.idutmaterial.ui.glass.TextButton
+import kotlin.math.roundToInt
 import com.zhchmmx.idutmaterial.ui.glass.rememberModalBottomSheetState
 import kotlin.math.abs
 
@@ -95,7 +101,7 @@ fun HomeWidgetGrid(
     onOpenExam: () -> Unit,
     onOpenEcard: () -> Unit,
     onOpenNetwork: () -> Unit,
-    onResize: (String) -> Unit,
+    onResize: (String, WidgetSize) -> Unit,
     onRemove: (String) -> Unit,
     onReorder: (List<String>) -> Unit
 ) {
@@ -236,7 +242,13 @@ fun HomeWidgetGrid(
                             WidgetEditOverlay(
                                 size = w.size,
                                 onRemove = { onRemove(w.id) },
-                                onResize = { onResize(w.id) }
+                                onCycleSize = { onResize(w.id, w.size.next()) },
+                                onDragResize = { cols, rows ->
+                                    val target = WidgetSize.values().minByOrNull { size ->
+                                        abs(size.cols - cols) + abs(size.rows - rows)
+                                    }
+                                    if (target != null && target != w.size) onResize(w.id, target)
+                                }
                             )
                         }
                     }
@@ -277,7 +289,40 @@ private fun WidgetContent(
                 !interactive -> noop
                 agenda.isExam -> onOpenExam
                 else -> onOpenSchedule
-            }
+            },
+            extra = if (size == WidgetSize.FULL) {
+                {
+                    val timeText = if (agenda.start != null && agenda.end != null) {
+                        "${agenda.start} - ${agenda.end}"
+                    } else null
+                    if (timeText != null || agenda.badge != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (agenda.badge != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                ) {
+                                    Text(
+                                        text = agenda.badge ?: "",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            if (timeText != null) {
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = timeText,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            } else null
         )
         HomeWidgetStore.ID_ECARD -> WidgetCard(
             icon = def.icon,
@@ -302,14 +347,44 @@ private fun WidgetContent(
             } ?: "点一下查看详情",
             emphasized = false,
             size = size,
-            onClick = if (interactive) onOpenNetwork else noop
+            onClick = if (interactive) onOpenNetwork else noop,
+            extra = if (size == WidgetSize.FULL && networkStatus != null && networkStatus.totalBytes > 0L) {
+                {
+                    val ratio = (networkStatus.usedBytes.toFloat() / networkStatus.totalBytes.toFloat())
+                        .coerceIn(0f, 1f)
+                    Column {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(ratio)
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "总额 ${NetworkUnit.GB.format(networkStatus.totalBytes)} · 已用 ${(ratio * 100).roundToInt()}%",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else null
         )
     }
 }
 
 /**
- * 三个小组件统一的卡片样式（和原校园网卡片一致）：
- * 左边图标气泡，中间「标签 / 主值 / 说明」，全宽时右边带箭头。
+ * 三个小组件统一的卡片样式：
+ * 2×1 / 4×1 是横排（左图标气泡 + 标签/主值），全宽带箭头；
+ * 2×2 竖排，图标在顶、主值放大；4×2 图标放左上角，主值放大，下面放更多内容。
  */
 @Composable
 private fun WidgetCard(
@@ -319,7 +394,8 @@ private fun WidgetCard(
     detail: String,
     emphasized: Boolean,
     size: WidgetSize,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    extra: (@Composable () -> Unit)? = null
 ) {
     val container = if (emphasized) MaterialTheme.colorScheme.primaryContainer
     else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
@@ -338,11 +414,53 @@ private fun WidgetCard(
         onClick = onClick
     ) {
         when {
-            // 2×2：竖排，图标和标签在上，主值放大占中间，说明压在底部。
+            // 2×2：图标和名称在顶，下面紧跟主值，说明贴底。
             size.rows >= 2 && compact -> Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(14.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(shape = CircleShape, color = accent.copy(alpha = 0.10f)) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.padding(7.dp).size(17.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = onContainer,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            // 4×2：图标在左上角，右侧是标签和箭头，下面放大主值、说明和扩展内容。
+            size.rows >= 2 -> Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(shape = CircleShape, color = accent.copy(alpha = 0.10f)) {
@@ -356,16 +474,23 @@ private fun WidgetCard(
                     Spacer(Modifier.width(10.dp))
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelLarge,
                         color = muted,
+                        modifier = Modifier.weight(1f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = muted,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(10.dp))
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = onContainer,
                     maxLines = 2,
@@ -374,63 +499,17 @@ private fun WidgetCard(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = detail,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.bodySmall,
                     color = muted,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-            }
-            // 4×2：横排但放大，图标更大、主标题用大字号，右侧箭头。
-            size.rows >= 2 -> Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(shape = CircleShape, color = accent.copy(alpha = 0.10f)) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier.padding(13.dp).size(26.dp)
-                    )
+                if (extra != null) {
+                    Spacer(Modifier.weight(1f))
+                    extra.invoke()
                 }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = onContainer,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = detail,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = muted,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                Icon(
-                    imageVector = Icons.Outlined.ChevronRight,
-                    contentDescription = null,
-                    tint = muted,
-                    modifier = Modifier.size(22.dp)
-                )
             }
-            // 2×1 / 4×1：原来的横排样式。
+            // 2×1 / 4×1：横排样式。
             else -> Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -483,13 +562,16 @@ private fun WidgetCard(
     }
 }
 
-/** 编辑模式覆盖层：右上移除，右下尺寸循环。 */
+/** 编辑模式覆盖层：右上移除，右下尺寸手柄（点按循环切换，拖动按方向拉大/缩小）。 */
 @Composable
 private fun WidgetEditOverlay(
     size: WidgetSize,
     onRemove: () -> Unit,
-    onResize: () -> Unit
+    onCycleSize: () -> Unit,
+    onDragResize: (cols: Int, rows: Int) -> Unit
 ) {
+    val density = LocalDensity.current
+    val threshold = with(density) { 28.dp.toPx() }
     Box(modifier = Modifier.fillMaxSize()) {
         EditChip(
             onClick = onRemove,
@@ -497,11 +579,43 @@ private fun WidgetEditOverlay(
         ) {
             Icon(Icons.Outlined.Close, contentDescription = "移除", modifier = Modifier.size(14.dp))
         }
-        EditChip(
-            onClick = onResize,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(4.dp)
+                .pointerInput(size) {
+                    var total = Offset.Zero
+                    detectDragGestures(
+                        onDragStart = { total = Offset.Zero },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            total += amount
+                        },
+                        onDragEnd = {
+                            val cols = when {
+                                total.x > threshold -> 4
+                                total.x < -threshold -> 2
+                                else -> size.cols
+                            }
+                            val rows = when {
+                                total.y > threshold -> 2
+                                total.y < -threshold -> 1
+                                else -> size.rows
+                            }
+                            if (total.getDistance() > threshold / 2f) onDragResize(cols, rows)
+                        }
+                    )
+                }
         ) {
-            Text(size.label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+            EditChip(onClick = onCycleSize) {
+                Icon(
+                    imageVector = Icons.Outlined.OpenInFull,
+                    contentDescription = "拖动或点按调整大小",
+                    modifier = Modifier.size(13.dp)
+                )
+                Spacer(Modifier.width(3.dp))
+                Text(size.label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
