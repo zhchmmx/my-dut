@@ -99,10 +99,17 @@ actual object SystemCalendar {
             put(CalendarContract.Events.DESCRIPTION, draft.description)
             put(CalendarContract.Events.EVENT_LOCATION, draft.location)
             put(CalendarContract.Events.DTSTART, draft.startMillis)
-            put(CalendarContract.Events.DTEND, draft.endMillis)
             put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
             put(CalendarContract.Events.HAS_ALARM, 1)
-            draft.rrule?.let { put(CalendarContract.Events.RRULE, it) }
+            val rrule = draft.rrule
+            if (!rrule.isNullOrBlank()) {
+                // 重复日程必须写 DURATION 而不是 DTEND，否则系统日历会拒收。
+                val seconds = ((draft.endMillis - draft.startMillis) / 1000L).coerceAtLeast(60L)
+                put(CalendarContract.Events.DURATION, "P${seconds}S")
+                put(CalendarContract.Events.RRULE, rrule)
+            } else {
+                put(CalendarContract.Events.DTEND, draft.endMillis)
+            }
         }
         return runCatching {
             val uri = context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values)
