@@ -51,6 +51,7 @@ object HomeWidgetStore {
     const val ID_SCHEDULE = "schedule"
     const val ID_ECARD = "ecard"
     const val ID_NETWORK = "network"
+    const val ID_LIBRARY = "library"
 
     private val _version = MutableStateFlow(0)
     val version: StateFlow<Int> = _version

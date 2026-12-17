@@ -62,6 +62,7 @@ import com.zhchmmx.idutmaterial.data.ExamData
 import com.zhchmmx.idutmaterial.data.HomeShortcutStore
 import com.zhchmmx.idutmaterial.data.HomeWidget
 import com.zhchmmx.idutmaterial.data.HomeWidgetStore
+import com.zhchmmx.idutmaterial.data.LibraryRepository
 import com.zhchmmx.idutmaterial.data.ModuleCatalog
 import com.zhchmmx.idutmaterial.data.NetworkRepository
 import com.zhchmmx.idutmaterial.data.OfficialServiceStore
@@ -146,6 +147,32 @@ fun HomeScreen(
     val campus by remember(context) { AppSettings.campusFlow(context) }.collectAsState()
     var networkStatus by remember { mutableStateOf<NetworkRepository.Status?>(null) }
     var networkHint by remember { mutableStateOf("正在读取流量…") }
+    var libraryStatus by remember { mutableStateOf(LibraryRepository.cached(context)) }
+    var libraryHint by remember {
+        mutableStateOf(if (loggedIn) "正在读取借阅…" else "登录后查看")
+    }
+
+    LaunchedEffect(refreshKey, loggedIn) {
+        if (!loggedIn) {
+            libraryStatus = null
+            libraryHint = "登录后查看"
+            return@LaunchedEffect
+        }
+        LibraryRepository.cached(context)?.let { libraryStatus = it }
+        if (libraryStatus == null) libraryHint = "正在读取借阅…"
+        when (val r = LibraryRepository.load(context)) {
+            is LibraryRepository.Result.Ok -> {
+                libraryStatus = r.status
+                libraryHint = ""
+            }
+            is LibraryRepository.Result.NeedLogin -> {
+                if (libraryStatus == null) libraryHint = r.message
+            }
+            is LibraryRepository.Result.Error -> {
+                if (libraryStatus == null) libraryHint = "暂时没读到借阅"
+            }
+        }
+    }
     var examData by remember { mutableStateOf<ExamData?>(null) }
     var examReader by remember { mutableStateOf<AcademicWebReader?>(null) }
     var networkWebReader by remember { mutableStateOf<NetworkWebReader?>(null) }
@@ -470,10 +497,15 @@ fun HomeScreen(
                 balanceHint = balanceHint,
                 networkStatus = networkStatus,
                 networkHint = networkHint,
+                libraryStatus = libraryStatus,
+                libraryHint = libraryHint,
                 onOpenSchedule = openSchedule,
                 onOpenExam = openExam,
                 onOpenEcard = openEcard,
                 onOpenNetwork = { networkModule?.let(onOpenModule) },
+                onOpenLibrary = {
+                    allModules.firstOrNull { it.name.contains("图书借阅") }?.let(onOpenModule)
+                },
                 onResize = { id, target ->
                     updateWidgets(widgets.map { w ->
                         if (w.id == id) w.copy(size = target) else w

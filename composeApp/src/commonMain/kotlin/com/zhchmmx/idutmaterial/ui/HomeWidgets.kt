@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.Check
@@ -75,6 +76,7 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
 import com.zhchmmx.idutmaterial.data.HomeWidget
 import com.zhchmmx.idutmaterial.data.HomeWidgetStore
+import com.zhchmmx.idutmaterial.data.LibraryRepository
 import com.zhchmmx.idutmaterial.data.NetworkRepository
 import com.zhchmmx.idutmaterial.data.WidgetSize
 import com.zhchmmx.idutmaterial.ui.glass.Card
@@ -96,7 +98,8 @@ data class WidgetDef(val id: String, val name: String, val icon: ImageVector)
 val homeWidgetDefs = listOf(
     WidgetDef(HomeWidgetStore.ID_SCHEDULE, "今日课程", Icons.Outlined.CalendarMonth),
     WidgetDef(HomeWidgetStore.ID_ECARD, "玉兰卡余额", Icons.Outlined.CreditCard),
-    WidgetDef(HomeWidgetStore.ID_NETWORK, "校园网流量", Icons.Outlined.Wifi)
+    WidgetDef(HomeWidgetStore.ID_NETWORK, "校园网流量", Icons.Outlined.Wifi),
+    WidgetDef(HomeWidgetStore.ID_LIBRARY, "图书借阅", Icons.Outlined.MenuBook)
 )
 
 private fun widgetHeight(size: WidgetSize) =
@@ -115,10 +118,13 @@ fun HomeWidgetGrid(
     balanceHint: String,
     networkStatus: NetworkRepository.Status?,
     networkHint: String,
+    libraryStatus: LibraryRepository.Status?,
+    libraryHint: String,
     onOpenSchedule: () -> Unit,
     onOpenExam: () -> Unit,
     onOpenEcard: () -> Unit,
     onOpenNetwork: () -> Unit,
+    onOpenLibrary: () -> Unit,
     onResize: (String, WidgetSize) -> Unit,
     onRemove: (String) -> Unit,
     onReorder: (List<String>) -> Unit
@@ -219,10 +225,13 @@ fun HomeWidgetGrid(
                         balanceHint = balanceHint,
                         networkStatus = networkStatus,
                         networkHint = networkHint,
+                        libraryStatus = libraryStatus,
+                        libraryHint = libraryHint,
                         onOpenSchedule = onOpenSchedule,
                         onOpenExam = onOpenExam,
                         onOpenEcard = onOpenEcard,
-                        onOpenNetwork = onOpenNetwork
+                        onOpenNetwork = onOpenNetwork,
+                        onOpenLibrary = onOpenLibrary
                     )
                 }
             }
@@ -301,10 +310,13 @@ private fun WidgetSlot(
     balanceHint: String,
     networkStatus: NetworkRepository.Status?,
     networkHint: String,
+    libraryStatus: LibraryRepository.Status?,
+    libraryHint: String,
     onOpenSchedule: () -> Unit,
     onOpenExam: () -> Unit,
     onOpenEcard: () -> Unit,
-    onOpenNetwork: () -> Unit
+    onOpenNetwork: () -> Unit,
+    onOpenLibrary: () -> Unit
 ) {
     val def = homeWidgetDefs.firstOrNull { it.id == widget.id } ?: return
     val isDragging = draggingId == widget.id
@@ -372,10 +384,13 @@ private fun WidgetSlot(
                 balanceHint = balanceHint,
                 networkStatus = networkStatus,
                 networkHint = networkHint,
+                libraryStatus = libraryStatus,
+                libraryHint = libraryHint,
                 onOpenSchedule = onOpenSchedule,
                 onOpenExam = onOpenExam,
                 onOpenEcard = onOpenEcard,
                 onOpenNetwork = onOpenNetwork,
+                onOpenLibrary = onOpenLibrary,
                 interactive = !editMode
             )
             if (editMode) {
@@ -424,10 +439,13 @@ private fun WidgetContent(
     balanceHint: String,
     networkStatus: NetworkRepository.Status?,
     networkHint: String,
+    libraryStatus: LibraryRepository.Status?,
+    libraryHint: String,
     onOpenSchedule: () -> Unit,
     onOpenExam: () -> Unit,
     onOpenEcard: () -> Unit,
     onOpenNetwork: () -> Unit,
+    onOpenLibrary: () -> Unit,
     interactive: Boolean
 ) {
     val noop: () -> Unit = {}
@@ -532,8 +550,47 @@ private fun WidgetContent(
                 }
             } else null
         )
+        HomeWidgetStore.ID_LIBRARY -> WidgetCard(
+            icon = def.icon,
+            label = "图书借阅",
+            title = libraryStatus?.let { "在借 ${it.books} 本" } ?: libraryHint,
+            detail = libraryStatus?.let { st ->
+                st.dueDate?.let { "最近应还 $it" } ?: "点击查看借阅详情"
+            } ?: "点击查看借阅详情",
+            emphasized = libraryStatus?.let { it.books > 0 && it.dueDate != null && it.dueDate < todayText() } ?: false,
+            size = size,
+            onClick = if (interactive) onOpenLibrary else noop,
+            extra = if (size == WidgetSize.FULL && libraryStatus != null) {
+                {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (libraryStatus.dueDate != null) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            ) {
+                                Text(
+                                    text = "应还 ${libraryStatus.dueDate}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(
+                            text = "预约 ${libraryStatus.pregs} 本 · 状态 ${libraryStatus.flag}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else null
+        )
     }
 }
+
+private fun todayText(): String = com.zhchmmx.idutmaterial.compat.LocalDate.now().toString()
 
 /**
  * 三个小组件统一的卡片样式：

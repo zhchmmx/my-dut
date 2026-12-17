@@ -109,7 +109,7 @@ fun IdutTheme(
         }
         val backdrop = rememberPrismalGlassLayer()
         SideEffect {
-            applySystemBars(context, dark, glass.systemBarColor)
+            applySystemBars(context, dark, Color.Transparent.toArgb())
         }
         com.zhchmmx.idutmaterial.compat.ProvideAppDarkTheme(dark) {
         Box(modifier = Modifier.fillMaxSize()) {
