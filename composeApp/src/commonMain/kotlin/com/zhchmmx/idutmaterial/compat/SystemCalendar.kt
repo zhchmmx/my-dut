@@ -8,7 +8,9 @@ data class CalendarEventDraft(
     val description: String,
     val location: String,
     val startMillis: Long,
-    val endMillis: Long
+    val endMillis: Long,
+    /** 重复规则（如 `FREQ=WEEKLY;COUNT=16`），null 表示只发生一次。 */
+    val rrule: String? = null
 )
 
 /**

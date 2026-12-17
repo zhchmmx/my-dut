@@ -30,11 +30,16 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.ui.geometry.Rect
+import com.styropyr0.prismal.components.prismalMenuAnchor
 import com.zhchmmx.idutmaterial.ui.glass.AlertDialog
+import com.zhchmmx.idutmaterial.ui.glass.AppMenu
+import com.zhchmmx.idutmaterial.ui.glass.AppMenuItem
 import com.zhchmmx.idutmaterial.ui.glass.Button
 import com.zhchmmx.idutmaterial.ui.glass.CircularProgressIndicator
 import com.zhchmmx.idutmaterial.ui.glass.FilterChip
@@ -91,8 +96,12 @@ fun ScheduleScreen(
     onRetry: () -> Unit,
     onSelectWeek: (Int?) -> Unit,
     onOpenWeb: () -> Unit,
-    onLogin: () -> Unit
+    onLogin: () -> Unit,
+    onAddToCalendar: (() -> Unit)? = null,
+    calendarBusy: Boolean = false
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
+    var menuAnchor by remember { mutableStateOf(Rect.Zero) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -103,11 +112,44 @@ fun ScheduleScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onRetry) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = "刷新")
-                    }
-                    IconButton(onClick = onOpenWeb) {
-                        Icon(Icons.Outlined.OpenInNew, contentDescription = "网页版")
+                    Box {
+                        IconButton(
+                            onClick = { menuOpen = true },
+                            modifier = Modifier.prismalMenuAnchor { menuAnchor = it }
+                        ) {
+                            Icon(Icons.Outlined.MoreVert, contentDescription = "更多")
+                        }
+                        AppMenu(
+                            expanded = menuOpen,
+                            onDismissRequest = { menuOpen = false },
+                            anchorBounds = menuAnchor,
+                            items = buildList {
+                                add(
+                                    AppMenuItem(
+                                        text = "刷新",
+                                        icon = Icons.Outlined.Refresh,
+                                        onClick = onRetry
+                                    )
+                                )
+                                add(
+                                    AppMenuItem(
+                                        text = "打开网页版",
+                                        icon = Icons.Outlined.OpenInNew,
+                                        onClick = onOpenWeb
+                                    )
+                                )
+                                if (onAddToCalendar != null) {
+                                    add(
+                                        AppMenuItem(
+                                            text = if (calendarBusy) "正在加入日历…" else "加入日历",
+                                            icon = Icons.Outlined.CalendarMonth,
+                                            enabled = !calendarBusy,
+                                            onClick = onAddToCalendar
+                                        )
+                                    )
+                                }
+                            }
+                        )
                     }
                 }
             )

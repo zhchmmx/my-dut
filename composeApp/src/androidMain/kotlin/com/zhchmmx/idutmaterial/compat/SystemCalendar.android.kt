@@ -6,8 +6,8 @@ import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import java.util.TimeZone
 
-/** 日程描述里用来识别「本 App 写入的考试」的标记前缀。 */
-private const val KEY_MARKER = "MyDUT-EXAM|"
+/** 日程描述里用来识别「本 App 写入的日程」的标记前缀，后面跟去重键。 */
+private const val KEY_MARKER = "MyDUT-"
 
 /** 提前多久提醒。 */
 private const val REMINDER_MINUTES = 30
@@ -67,9 +67,11 @@ actual object SystemCalendar {
             )?.use { cursor ->
                 while (cursor.moveToNext()) {
                     val description = cursor.getString(0) ?: continue
-                    val line = description.lineSequence().firstOrNull { it.startsWith(KEY_MARKER) }
+                    val line = description.lineSequence()
+                        .map { it.trim() }
+                        .firstOrNull { it.startsWith(KEY_MARKER) && it.contains('|') }
                         ?: continue
-                    keys += line.removePrefix(KEY_MARKER).trim()
+                    keys += line.substringAfter('|').trim()
                 }
             }
             keys
@@ -88,6 +90,7 @@ actual object SystemCalendar {
             put(CalendarContract.Events.DTEND, draft.endMillis)
             put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
             put(CalendarContract.Events.HAS_ALARM, 1)
+            draft.rrule?.let { put(CalendarContract.Events.RRULE, it) }
         }
         return runCatching {
             val uri = context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values)

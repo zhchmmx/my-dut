@@ -1,8 +1,10 @@
 package com.zhchmmx.idutmaterial
 
+import android.Manifest
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,7 +15,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
+import com.zhchmmx.idutmaterial.compat.SystemCalendar
+import com.zhchmmx.idutmaterial.compat.toast
 import com.zhchmmx.idutmaterial.data.ModuleCatalog
+import com.zhchmmx.idutmaterial.data.ScheduleCalendar
 import com.zhchmmx.idutmaterial.data.ScheduleRepository
 import com.zhchmmx.idutmaterial.ui.ScheduleScreen
 import com.zhchmmx.idutmaterial.ui.ScheduleUiState
@@ -30,6 +35,66 @@ class ScheduleActivity : ComponentActivity() {
 
     private var state by mutableStateOf<ScheduleUiState>(ScheduleUiState.Loading)
     private var selectedWeek by mutableStateOf<Int?>(null)
+    private var calendarBusy by mutableStateOf(false)
+    private var pendingCalendarAction: (() -> Unit)? = null
+
+    private val calendarPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val action = pendingCalendarAction
+        pendingCalendarAction = null
+        if (grants.values.all { it }) {
+            action?.invoke()
+        } else {
+            toast(this@ScheduleActivity, "需要日历权限才能把课表加入日历")
+        }
+    }
+
+    /** 没权限就先申请，拿到权限后再执行 action。 */
+    private fun withCalendarPermission(action: () -> Unit) {
+        if (SystemCalendar.hasPermission()) {
+            action()
+            return
+        }
+        pendingCalendarAction = action
+        calendarPermissionLauncher.launch(
+            arrayOf(
+                Manifest.permission.READ_CALENDAR,
+                Manifest.permission.WRITE_CALENDAR
+            )
+        )
+    }
+
+    private fun addToCalendar() {
+        val schedule = (state as? ScheduleUiState.Content)?.schedule ?: return
+        if (calendarBusy) return
+        calendarBusy = true
+        lifecycleScope.launch {
+            val drafts = withContext(Dispatchers.IO) {
+                runCatching { ScheduleCalendar.drafts(schedule) }.getOrNull()
+            }
+            if (drafts == null) {
+                calendarBusy = false
+                toast(this@ScheduleActivity, "没法确定当前周次，课表写不进日历")
+                return@launch
+            }
+            val outcome = withContext(Dispatchers.IO) {
+                runCatching { ScheduleCalendar.add(schedule) }.getOrNull()
+            }
+            calendarBusy = false
+            val message = when {
+                outcome == null -> "加入失败，请检查日历权限后重试"
+                outcome.added == 0 && outcome.skipped == 0 && outcome.failed == 0 ->
+                    "课表里没有可写入的课程"
+                else -> buildString {
+                    append("已加入 ${outcome.added} 条日程")
+                    if (outcome.skipped > 0) append("，${outcome.skipped} 条已在日历中")
+                    if (outcome.failed > 0) append("，${outcome.failed} 条失败")
+                }
+            }
+            toast(this@ScheduleActivity, message)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,7 +121,13 @@ class ScheduleActivity : ComponentActivity() {
                         },
                         onLogin = {
                             startActivity(Intent(this@ScheduleActivity, LoginActivity::class.java))
-                        }
+                        },
+                        onAddToCalendar = if (SystemCalendar.supported) {
+                            { withCalendarPermission { addToCalendar() } }
+                        } else {
+                            null
+                        },
+                        calendarBusy = calendarBusy
                     )
                 }
             }
