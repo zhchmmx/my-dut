@@ -29,3 +29,7 @@ iOS 只有一个未签名 IPA，得用你自己的 Apple ID 重签一遍。
 - 免费 Apple ID 签出来的证书 **7 天过期**。过期后 App 打不开，用 Sideloadly 重签一次就好，数据不会丢。
 - 免费账号同时最多装 3 个自签 App。
 - 签名用的是你自己的账号和证书，IPA 本身没有签名，所以不涉及任何共享凭据。
+
+## 开源协议
+
+本项目采用 [GNU General Public License v3.0](LICENSE)（GPL-3.0）协议开源。
