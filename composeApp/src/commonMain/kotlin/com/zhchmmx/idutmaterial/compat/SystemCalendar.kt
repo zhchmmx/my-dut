@@ -27,6 +27,13 @@ expect object SystemCalendar {
     /** 是否已拿到读写日历的权限。 */
     fun hasPermission(): Boolean
 
+    /**
+     * 确保拿到日历权限：已有权限直接返回 true；没有则发起系统授权并阻塞等待结果。
+     * Android 的授权弹窗由 Activity 的权限 launcher 负责，这里只返回当前状态；
+     * iOS 在这里弹 EventKit 授权框。必须在后台线程调用。
+     */
+    fun requestAccessBlocking(): Boolean
+
     /** 日历里已经存在的日程 key（按描述里的标记识别），没权限时返回空集合。 */
     fun existingKeys(): Set<String>
 

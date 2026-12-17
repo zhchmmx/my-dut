@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.zhchmmx.idutmaterial.compat.LocalContext
+import com.zhchmmx.idutmaterial.compat.SystemCalendar
 import com.zhchmmx.idutmaterial.compat.SystemClock
 import com.zhchmmx.idutmaterial.compat.openWebPage
 import com.zhchmmx.idutmaterial.compat.toast
@@ -20,6 +21,8 @@ import com.zhchmmx.idutmaterial.data.Campus
 import com.zhchmmx.idutmaterial.data.CardRepository
 import com.zhchmmx.idutmaterial.data.Diagnostics
 import com.zhchmmx.idutmaterial.data.ExamCache
+import com.zhchmmx.idutmaterial.data.ExamCalendar
+import com.zhchmmx.idutmaterial.data.ExamRecord
 import com.zhchmmx.idutmaterial.data.HomeShortcutStore
 import com.zhchmmx.idutmaterial.data.ModuleCatalog
 import com.zhchmmx.idutmaterial.data.NetworkRepository
@@ -27,6 +30,7 @@ import com.zhchmmx.idutmaterial.data.OfficialAppRepository
 import com.zhchmmx.idutmaterial.data.OfficialAppResult
 import com.zhchmmx.idutmaterial.data.OfficialServiceBootstrap
 import com.zhchmmx.idutmaterial.data.OfficialServiceStore
+import com.zhchmmx.idutmaterial.data.ScheduleCalendar
 import com.zhchmmx.idutmaterial.data.ScheduleRepository
 import com.zhchmmx.idutmaterial.data.SessionRefresher
 import com.zhchmmx.idutmaterial.data.SportsPlatform
@@ -62,6 +66,78 @@ fun ScheduleHost(navigator: Navigator, onBack: () -> Unit) {
                 ?: ScheduleUiState.Loading
         )
     }
+    // ---- 系统日历（iOS 走 EventKit；Android 的 Activity 用自己的那套） ----
+    val scope = rememberCoroutineScope()
+    var calendarBusy by remember { mutableStateOf(false) }
+    var calendarAdded by remember { mutableStateOf(false) }
+    fun refreshCalendarState() {
+        if (!SystemCalendar.supported) return
+        scope.launch {
+            calendarAdded = withContext(Dispatchers.Default) {
+                runCatching { ScheduleCalendar.hasAdded() }.getOrDefault(false)
+            }
+        }
+    }
+    LaunchedEffect(Unit) { refreshCalendarState() }
+    suspend fun ensureCalendarPermission(): Boolean {
+        if (SystemCalendar.hasPermission()) return true
+        val granted = withContext(Dispatchers.Default) {
+            runCatching { SystemCalendar.requestAccessBlocking() }.getOrDefault(false)
+        }
+        if (!granted) toast(context, "需要日历权限才能操作日历")
+        return granted
+    }
+    fun addScheduleToCalendar() {
+        val schedule = (state as? ScheduleUiState.Content)?.schedule ?: return
+        if (calendarBusy) return
+        calendarBusy = true
+        scope.launch {
+            if (!ensureCalendarPermission()) {
+                calendarBusy = false
+                return@launch
+            }
+            val outcome = withContext(Dispatchers.Default) {
+                runCatching { ScheduleCalendar.add(schedule) }.getOrNull()
+            }
+            calendarAdded = withContext(Dispatchers.Default) {
+                runCatching { ScheduleCalendar.hasAdded() }.getOrDefault(false)
+            }
+            calendarBusy = false
+            val message = when {
+                outcome == null -> "加入失败，请检查日历权限后重试"
+                outcome.added == 0 && outcome.skipped == 0 && outcome.failed == 0 ->
+                    "课表里没有可写入的课程"
+                else -> buildString {
+                    append("已加入 ${outcome.added} 条日程")
+                    if (outcome.skipped > 0) append("，${outcome.skipped} 条已在日历中")
+                    if (outcome.failed > 0) append("，${outcome.failed} 条失败")
+                }
+            }
+            toast(context, message)
+        }
+    }
+    fun removeScheduleFromCalendar() {
+        if (calendarBusy) return
+        calendarBusy = true
+        scope.launch {
+            if (!ensureCalendarPermission()) {
+                calendarBusy = false
+                return@launch
+            }
+            val removed = withContext(Dispatchers.Default) {
+                runCatching { ScheduleCalendar.removeAll() }.getOrDefault(0)
+            }
+            calendarAdded = withContext(Dispatchers.Default) {
+                runCatching { ScheduleCalendar.hasAdded() }.getOrDefault(false)
+            }
+            calendarBusy = false
+            toast(
+                context,
+                if (removed > 0) "已从日历删除 $removed 条课表日程"
+                else "日历里没有本 App 写入的课表日程"
+            )
+        }
+    }
     LaunchedEffect(refreshKey) {
         val cached = ScheduleRepository.cached(context)
         withContext(Dispatchers.Default) { SessionRefresher.ensure(context) }
@@ -93,7 +169,19 @@ fun ScheduleHost(navigator: Navigator, onBack: () -> Unit) {
         onOpenWeb = {
             openWebPage(context, ModuleCatalog.JXGL_COURSE, "我的课表（网页版）", true)
         },
-        onLogin = { navigator.openLogin() }
+        onLogin = { navigator.openLogin() },
+        onAddToCalendar = if (SystemCalendar.supported) {
+            { addScheduleToCalendar() }
+        } else {
+            null
+        },
+        onRemoveFromCalendar = if (SystemCalendar.supported) {
+            { removeScheduleFromCalendar() }
+        } else {
+            null
+        },
+        calendarAdded = calendarAdded,
+        calendarBusy = calendarBusy
     )
 }
 
@@ -105,6 +193,78 @@ fun ExamHost(navigator: Navigator, onBack: () -> Unit) {
         mutableStateOf<ExamUiState>(
             ExamCache.load(context)?.let { ExamUiState.Content(it) } ?: ExamUiState.Loading
         )
+    }
+    // ---- 系统日历 ----
+    val scope = rememberCoroutineScope()
+    var calendarKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var calendarBusy by remember { mutableStateOf(false) }
+    fun refreshCalendarKeys() {
+        if (!SystemCalendar.supported) return
+        scope.launch {
+            calendarKeys = withContext(Dispatchers.Default) {
+                runCatching { ExamCalendar.existingKeys() }.getOrDefault(emptySet())
+            }
+        }
+    }
+    LaunchedEffect(Unit) { refreshCalendarKeys() }
+    suspend fun ensureCalendarPermission(): Boolean {
+        if (SystemCalendar.hasPermission()) return true
+        val granted = withContext(Dispatchers.Default) {
+            runCatching { SystemCalendar.requestAccessBlocking() }.getOrDefault(false)
+        }
+        if (!granted) toast(context, "需要日历权限才能把考试加入日历")
+        return granted
+    }
+    fun addExamsToCalendar(records: List<ExamRecord>) {
+        if (calendarBusy || records.isEmpty()) return
+        calendarBusy = true
+        scope.launch {
+            if (!ensureCalendarPermission()) {
+                calendarBusy = false
+                return@launch
+            }
+            val outcome = withContext(Dispatchers.Default) {
+                runCatching { ExamCalendar.add(records) }
+                    .getOrElse { ExamCalendar.Outcome(0, 0, records.size, 0) }
+            }
+            calendarKeys = withContext(Dispatchers.Default) {
+                runCatching { ExamCalendar.existingKeys() }.getOrDefault(calendarKeys)
+            }
+            calendarBusy = false
+            val message = when {
+                records.size == 1 -> when {
+                    outcome.added == 1 -> "已加入日历"
+                    outcome.skipped == 1 -> "日历里已经有这场考试了"
+                    outcome.unparsed == 1 -> "这场考试的时间识别不了，没法加入日历"
+                    else -> "加入失败，请检查日历权限后重试"
+                }
+                else -> buildString {
+                    append("已加入 ${outcome.added} 场")
+                    if (outcome.skipped > 0) append("，${outcome.skipped} 场已在日历中")
+                    if (outcome.failed > 0) append("，${outcome.failed} 场失败")
+                    if (outcome.unparsed > 0) append("，${outcome.unparsed} 场时间识别不了")
+                }
+            }
+            toast(context, message)
+        }
+    }
+    fun removeExamFromCalendar(record: ExamRecord) {
+        if (calendarBusy) return
+        calendarBusy = true
+        scope.launch {
+            if (!ensureCalendarPermission()) {
+                calendarBusy = false
+                return@launch
+            }
+            val removed = withContext(Dispatchers.Default) {
+                runCatching { ExamCalendar.remove(record) }.getOrDefault(0)
+            }
+            calendarKeys = withContext(Dispatchers.Default) {
+                runCatching { ExamCalendar.existingKeys() }.getOrDefault(emptySet())
+            }
+            calendarBusy = false
+            toast(context, if (removed > 0) "已从日历删除" else "日历里没找到这场考试")
+        }
     }
     LaunchedEffect(refreshKey) {
         val cached = ExamCache.load(context)
@@ -152,7 +312,17 @@ fun ExamHost(navigator: Navigator, onBack: () -> Unit) {
             AuthManager.injectSession(context)
             openWebPage(context, ModuleCatalog.EXAM_URL, "考试安排（网页版）", true)
         },
-        onLogin = { navigator.openLogin() }
+        onLogin = { navigator.openLogin() },
+        calendar = if (SystemCalendar.supported) ExamCalendarUi(
+            addedKeys = calendarKeys,
+            busy = calendarBusy,
+            onAddOne = { record -> addExamsToCalendar(listOf(record)) },
+            onRemoveOne = { record -> removeExamFromCalendar(record) },
+            onAddAll = {
+                val records = (state as? ExamUiState.Content)?.data?.records.orEmpty()
+                addExamsToCalendar(records)
+            }
+        ) else null
     )
 }
 
