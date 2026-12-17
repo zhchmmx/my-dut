@@ -1,0 +1,105 @@
+package com.zhchmmx.idutmaterial.compat
+
+import android.Manifest
+import android.content.ContentValues
+import android.content.pm.PackageManager
+import android.provider.CalendarContract
+import java.util.TimeZone
+
+/** 日程描述里用来识别「本 App 写入的考试」的标记前缀。 */
+private const val KEY_MARKER = "MyDUT-EXAM|"
+
+/** 提前多久提醒。 */
+private const val REMINDER_MINUTES = 30
+
+actual object SystemCalendar {
+
+    actual val supported: Boolean = true
+
+    private val permissions = arrayOf(
+        Manifest.permission.READ_CALENDAR,
+        Manifest.permission.WRITE_CALENDAR
+    )
+
+    private val context get() = platformContext().applicationContext
+
+    actual fun hasPermission(): Boolean =
+        permissions.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
+    /** 优先写主日历；没有主日历就取第一个可写的可见日历。 */
+    private fun writableCalendarId(): Long? {
+        val projection = arrayOf(
+            CalendarContract.Calendars._ID,
+            CalendarContract.Calendars.IS_PRIMARY
+        )
+        val selection = "${CalendarContract.Calendars.VISIBLE} = 1 AND " +
+            "${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} >= " +
+            "${CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR}"
+        val order = "${CalendarContract.Calendars.IS_PRIMARY} DESC, " +
+            "${CalendarContract.Calendars._ID} ASC"
+        return runCatching {
+            context.contentResolver.query(
+                CalendarContract.Calendars.CONTENT_URI,
+                projection,
+                selection,
+                null,
+                order
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getLong(0) else null
+            }
+        }.getOrNull()
+    }
+
+    actual fun existingKeys(): Set<String> {
+        if (!hasPermission()) return emptySet()
+        val projection = arrayOf(CalendarContract.Events.DESCRIPTION)
+        val selection = "${CalendarContract.Events.DESCRIPTION} LIKE ? AND " +
+            "${CalendarContract.Events.DELETED} = 0"
+        val args = arrayOf("%$KEY_MARKER%")
+        return runCatching {
+            val keys = mutableSetOf<String>()
+            context.contentResolver.query(
+                CalendarContract.Events.CONTENT_URI,
+                projection,
+                selection,
+                args,
+                null
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val description = cursor.getString(0) ?: continue
+                    val line = description.lineSequence().firstOrNull { it.startsWith(KEY_MARKER) }
+                        ?: continue
+                    keys += line.removePrefix(KEY_MARKER).trim()
+                }
+            }
+            keys
+        }.getOrDefault(emptySet())
+    }
+
+    actual fun insert(draft: CalendarEventDraft): Boolean {
+        if (!hasPermission()) return false
+        val calendarId = writableCalendarId() ?: return false
+        val values = ContentValues().apply {
+            put(CalendarContract.Events.CALENDAR_ID, calendarId)
+            put(CalendarContract.Events.TITLE, draft.title)
+            put(CalendarContract.Events.DESCRIPTION, draft.description)
+            put(CalendarContract.Events.EVENT_LOCATION, draft.location)
+            put(CalendarContract.Events.DTSTART, draft.startMillis)
+            put(CalendarContract.Events.DTEND, draft.endMillis)
+            put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
+            put(CalendarContract.Events.HAS_ALARM, 1)
+        }
+        return runCatching {
+            val uri = context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values)
+                ?: return false
+            val eventId = uri.lastPathSegment?.toLongOrNull() ?: return true
+            val reminder = ContentValues().apply {
+                put(CalendarContract.Reminders.EVENT_ID, eventId)
+                put(CalendarContract.Reminders.MINUTES, REMINDER_MINUTES)
+                put(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT)
+            }
+            context.contentResolver.insert(CalendarContract.Reminders.CONTENT_URI, reminder)
+            true
+        }.getOrDefault(false)
+    }
+}

@@ -15,7 +15,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Refresh
 import com.zhchmmx.idutmaterial.ui.glass.Button
@@ -39,8 +41,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.zhchmmx.idutmaterial.data.ExamCalendar
 import com.zhchmmx.idutmaterial.data.ExamData
 import com.zhchmmx.idutmaterial.data.ExamRecord
+
+/**
+ * 考试页的日历入口状态。传 null（不支持或没接入的平台）时页面不显示任何日历按钮。
+ */
+data class ExamCalendarUi(
+    /** 已经在系统日历里的考试 key。 */
+    val addedKeys: Set<String>,
+    /** 正在写入日历。 */
+    val busy: Boolean,
+    val onAddOne: (ExamRecord) -> Unit,
+    val onAddAll: () -> Unit
+)
 
 sealed interface ExamUiState {
     data object Loading : ExamUiState
@@ -59,7 +74,8 @@ fun ExamScreen(
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onOpenWeb: () -> Unit,
-    onLogin: () -> Unit
+    onLogin: () -> Unit,
+    calendar: ExamCalendarUi? = null
 ) {
     Scaffold(
         topBar = {
@@ -96,7 +112,8 @@ fun ExamScreen(
             is ExamUiState.Content -> ExamContent(
                 data = state.data,
                 modifier = Modifier.fillMaxSize().padding(padding),
-                onOpenWeb = onOpenWeb
+                onOpenWeb = onOpenWeb,
+                calendar = calendar
             )
         }
     }
@@ -164,7 +181,8 @@ private fun FailureExam(
 private fun ExamContent(
     data: ExamData,
     modifier: Modifier,
-    onOpenWeb: () -> Unit
+    onOpenWeb: () -> Unit,
+    calendar: ExamCalendarUi?
 ) {
     LazyColumn(
         modifier = modifier,
@@ -187,6 +205,27 @@ private fun ExamContent(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (calendar != null && data.records.isNotEmpty()) {
+                        val addedCount = data.records.count { record ->
+                            ExamCalendar.keyOf(record)?.let { it in calendar.addedKeys } == true
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Button(
+                            onClick = calendar.onAddAll,
+                            enabled = !calendar.busy
+                        ) {
+                            Icon(Icons.Outlined.CalendarMonth, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (calendar.busy) "正在加入…" else "一键全部加入日历")
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            if (addedCount == 0) "已加入日历的考试不会重复添加"
+                            else "已加入 $addedCount / ${data.records.size} 场",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
@@ -210,14 +249,14 @@ private fun ExamContent(
                 }
             }
         } else {
-            items(data.records) { record -> ExamCard(record) }
+            items(data.records) { record -> ExamCard(record, calendar) }
         }
         item { Spacer(Modifier.height(10.dp)) }
     }
 }
 
 @Composable
-private fun ExamCard(record: ExamRecord) {
+private fun ExamCard(record: ExamRecord, calendar: ExamCalendarUi?) {
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
@@ -274,6 +313,33 @@ private fun ExamCard(record: ExamRecord) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+            if (calendar != null) {
+                val key = ExamCalendar.keyOf(record)
+                val added = key != null && key in calendar.addedKeys
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(
+                        onClick = { calendar.onAddOne(record) },
+                        enabled = !calendar.busy && key != null && !added
+                    ) {
+                        Icon(
+                            if (added) Icons.Outlined.EventAvailable else Icons.Outlined.CalendarMonth,
+                            contentDescription = null
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            when {
+                                added -> "已加入日历"
+                                key == null -> "时间无法识别"
+                                else -> "加入日历"
+                            }
+                        )
+                    }
+                }
             }
         }
     }
