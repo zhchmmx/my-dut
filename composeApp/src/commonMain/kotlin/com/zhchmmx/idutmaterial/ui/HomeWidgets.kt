@@ -1,10 +1,15 @@
 package com.zhchmmx.idutmaterial.ui
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -54,6 +60,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
 import com.zhchmmx.idutmaterial.data.HomeWidget
 import com.zhchmmx.idutmaterial.data.HomeWidgetStore
@@ -128,6 +136,9 @@ fun HomeWidgetGrid(
 
     val bounds = remember { mutableStateMapOf<String, Rect>() }
     var draggingId by remember { mutableStateOf<String?>(null) }
+    var resizingId by remember { mutableStateOf<String?>(null) }
+    var resizeTarget by remember { mutableStateOf<WidgetSize?>(null) }
+    var gridWidthPx by remember { mutableStateOf(0) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
     val haptic = LocalHapticFeedback.current
     val latestWidgets = rememberUpdatedState(widgets)
@@ -145,7 +156,10 @@ fun HomeWidgetGrid(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(WidgetGap)) {
+    Column(
+        modifier = Modifier.onGloballyPositioned { gridWidthPx = it.size.width },
+        verticalArrangement = Arrangement.spacedBy(WidgetGap)
+    ) {
         rows.forEach { row ->
             val height = widgetHeight(row.maxOf { it.size })
             Row(
@@ -239,15 +253,28 @@ fun HomeWidgetGrid(
                                         )
                                     }
                             )
+                            if (resizingId == w.id) {
+                                resizeTarget?.let { target ->
+                                    ResizePreview(target = target, gridWidthPx = gridWidthPx)
+                                }
+                            }
                             WidgetEditOverlay(
                                 size = w.size,
                                 onRemove = { onRemove(w.id) },
                                 onCycleSize = { onResize(w.id, w.size.next()) },
-                                onDragResize = { cols, rows ->
-                                    val target = WidgetSize.values().minByOrNull { size ->
-                                        abs(size.cols - cols) + abs(size.rows - rows)
+                                onResizePreview = { target ->
+                                    if (target != null) {
+                                        resizingId = w.id
+                                        resizeTarget = target
+                                    } else {
+                                        resizingId = null
+                                        resizeTarget = null
                                     }
-                                    if (target != null && target != w.size) onResize(w.id, target)
+                                },
+                                onResizeCommit = { target ->
+                                    resizingId = null
+                                    resizeTarget = null
+                                    if (target != w.size) onResize(w.id, target)
                                 }
                             )
                         }
@@ -562,16 +589,18 @@ private fun WidgetCard(
     }
 }
 
-/** 编辑模式覆盖层：右上移除，右下尺寸手柄（点按循环切换，拖动按方向拉大/缩小）。 */
+/** 编辑模式覆盖层：右上移除，右下尺寸手柄（点按循环切换，拖动时实时预览目标大小）。 */
 @Composable
 private fun WidgetEditOverlay(
     size: WidgetSize,
     onRemove: () -> Unit,
     onCycleSize: () -> Unit,
-    onDragResize: (cols: Int, rows: Int) -> Unit
+    onResizePreview: (WidgetSize?) -> Unit,
+    onResizeCommit: (WidgetSize) -> Unit
 ) {
     val density = LocalDensity.current
     val threshold = with(density) { 28.dp.toPx() }
+    val haptic = LocalHapticFeedback.current
     Box(modifier = Modifier.fillMaxSize()) {
         EditChip(
             onClick = onRemove,
@@ -585,24 +614,46 @@ private fun WidgetEditOverlay(
                 .padding(4.dp)
                 .pointerInput(size) {
                     var total = Offset.Zero
+                    var current: WidgetSize? = null
+                    fun targetFor(offset: Offset): WidgetSize {
+                        val cols = when {
+                            offset.x > threshold -> 4
+                            offset.x < -threshold -> 2
+                            else -> size.cols
+                        }
+                        val rows = when {
+                            offset.y > threshold -> 2
+                            offset.y < -threshold -> 1
+                            else -> size.rows
+                        }
+                        return WidgetSize.values().minByOrNull { abs(it.cols - cols) + abs(it.rows - rows) }
+                            ?: size
+                    }
                     detectDragGestures(
-                        onDragStart = { total = Offset.Zero },
+                        onDragStart = {
+                            total = Offset.Zero
+                            current = null
+                        },
                         onDrag = { change, amount ->
                             change.consume()
                             total += amount
+                            if (total.getDistance() > threshold / 2f) {
+                                val next = targetFor(total)
+                                if (next != current) {
+                                    current = next
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onResizePreview(next)
+                                }
+                            }
                         },
                         onDragEnd = {
-                            val cols = when {
-                                total.x > threshold -> 4
-                                total.x < -threshold -> 2
-                                else -> size.cols
-                            }
-                            val rows = when {
-                                total.y > threshold -> 2
-                                total.y < -threshold -> 1
-                                else -> size.rows
-                            }
-                            if (total.getDistance() > threshold / 2f) onDragResize(cols, rows)
+                            val done = current
+                            current = null
+                            if (done != null) onResizeCommit(done) else onResizePreview(null)
+                        },
+                        onDragCancel = {
+                            current = null
+                            onResizePreview(null)
                         }
                     )
                 }
@@ -616,6 +667,53 @@ private fun WidgetEditOverlay(
                 Spacer(Modifier.width(3.dp))
                 Text(size.label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
             }
+        }
+    }
+}
+
+/** 拖动手柄时的预览框：从原组件左上角出发，宽高带弹簧动画过渡到目标尺寸。 */
+@Composable
+private fun BoxScope.ResizePreview(target: WidgetSize, gridWidthPx: Int) {
+    val density = LocalDensity.current
+    val width: Dp = if (gridWidthPx > 0) {
+        with(density) {
+            val gapPx = WidgetGap.toPx()
+            ((gridWidthPx - 3 * gapPx) * target.cols / 4f + (target.cols - 1) * gapPx).toDp()
+        }
+    } else {
+        WidgetRowUnit * target.cols
+    }
+    val height = widgetHeight(target)
+    val animatedWidth by animateDpAsState(
+        targetValue = width,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+        label = "resizeW"
+    )
+    val animatedHeight by animateDpAsState(
+        targetValue = height,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+        label = "resizeH"
+    )
+    val shape = RoundedCornerShape(20.dp)
+    val accent = MaterialTheme.colorScheme.primary
+    Box(
+        modifier = Modifier
+            .align(Alignment.TopStart)
+            .zIndex(3f)
+            .requiredSize(animatedWidth, animatedHeight)
+            .clip(shape)
+            .background(accent.copy(alpha = 0.16f))
+            .border(2.dp, accent, shape),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(shape = RoundedCornerShape(50), color = accent.copy(alpha = 0.90f)) {
+            Text(
+                text = target.label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            )
         }
     }
 }
