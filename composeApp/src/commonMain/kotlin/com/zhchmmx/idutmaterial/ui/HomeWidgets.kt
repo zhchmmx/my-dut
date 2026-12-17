@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -62,6 +63,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -143,6 +145,7 @@ fun HomeWidgetGrid(
     }
 
     val bounds = remember { mutableStateMapOf<String, Rect>() }
+    val slotCenters = remember { mutableStateMapOf<String, Offset>() }
     var draggingId by remember { mutableStateOf<String?>(null) }
     var dragCenter by remember { mutableStateOf(Offset.Zero) }
     var resizingId by remember { mutableStateOf<String?>(null) }
@@ -162,6 +165,7 @@ fun HomeWidgetGrid(
                         widget = w,
                         editMode = editMode,
                         bounds = bounds,
+                        slotCenters = slotCenters,
                         draggingId = draggingId,
                         dragCenter = dragCenter,
                         resizingId = resizingId,
@@ -276,6 +280,7 @@ private fun WidgetSlot(
     widget: HomeWidget,
     editMode: Boolean,
     bounds: MutableMap<String, Rect>,
+    slotCenters: MutableMap<String, Offset>,
     draggingId: String?,
     dragCenter: Offset,
     resizingId: String?,
@@ -303,12 +308,11 @@ private fun WidgetSlot(
 ) {
     val def = homeWidgetDefs.firstOrNull { it.id == widget.id } ?: return
     val isDragging = draggingId == widget.id
-    val rect = bounds[widget.id]
 
-    // 换位避让动画：槽位位置变化时，从旧位置滑到新位置。
+    // 换位避让动画：只看网格内的槽位位置，页面滚动时不会触发位移。
     val shift = remember(widget.id) { Animatable(Offset.Zero, Offset.VectorConverter) }
     var lastCenter by remember(widget.id) { mutableStateOf<Offset?>(null) }
-    val center = rect?.center
+    val center = slotCenters[widget.id]
     LaunchedEffect(center, isDragging) {
         if (center != null) {
             val old = lastCenter
@@ -327,7 +331,11 @@ private fun WidgetSlot(
         modifier = Modifier
             .fillMaxSize()
             .zIndex(if (isDragging) 2f else 0f)
-            .onGloballyPositioned { bounds[widget.id] = it.boundsInRoot() }
+            .onGloballyPositioned { coords ->
+                bounds[widget.id] = coords.boundsInRoot()
+                slotCenters[widget.id] = coords.positionInParent() +
+                    Offset(coords.size.width / 2f, coords.size.height / 2f)
+            }
     ) {
         Box(
             modifier = Modifier
@@ -811,6 +819,7 @@ private fun BoxScope.ResizePreview(target: WidgetSize, gridWidthPx: Int) {
         modifier = Modifier
             .align(Alignment.TopStart)
             .zIndex(3f)
+            .wrapContentSize(Alignment.TopStart, unbounded = true)
             .requiredSize(animatedWidth, animatedHeight)
             .clip(shape)
             .background(accent.copy(alpha = 0.16f))

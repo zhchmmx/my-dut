@@ -91,8 +91,8 @@ android {
         minSdk = 26
         targetSdk = 34
         // 工具链升级后的测试版；只有版本号和构建配置变化，业务代码零改动。
-        versionCode = 11105
-        versionName = "1.11.5-widget-test"
+        versionCode = 11106
+        versionName = "1.11.6-widget-test"
     }
 
     signingConfigs {
