@@ -1,7 +1,9 @@
 package com.zhchmmx.idutmaterial.ui
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,6 +40,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,14 +57,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
@@ -136,153 +144,258 @@ fun HomeWidgetGrid(
 
     val bounds = remember { mutableStateMapOf<String, Rect>() }
     var draggingId by remember { mutableStateOf<String?>(null) }
+    var dragCenter by remember { mutableStateOf(Offset.Zero) }
     var resizingId by remember { mutableStateOf<String?>(null) }
     var resizeTarget by remember { mutableStateOf<WidgetSize?>(null) }
     var gridWidthPx by remember { mutableStateOf(0) }
-    var dragOffset by remember { mutableStateOf(Offset.Zero) }
     val haptic = LocalHapticFeedback.current
     val latestWidgets = rememberUpdatedState(widgets)
     val latestOnReorder = rememberUpdatedState(onReorder)
 
-    // 贪心装箱：顺序不变，放不下就换行。
-    val rows = mutableListOf<MutableList<HomeWidget>>()
-    widgets.forEach { w ->
-        val size = w.size
-        val last = rows.lastOrNull()
-        if (last != null && last.sumOf { it.size.cols } + size.cols <= 4) {
-            last += w
-        } else {
-            rows += mutableListOf(w)
+    // 单个自定义 Layout 放置所有组件：按 key 保留节点状态，重排时拖动手势不会被打断。
+    Layout(
+        modifier = Modifier.fillMaxWidth().onGloballyPositioned { gridWidthPx = it.size.width },
+        content = {
+            widgets.forEach { w ->
+                key(w.id) {
+                    WidgetSlot(
+                        widget = w,
+                        editMode = editMode,
+                        bounds = bounds,
+                        draggingId = draggingId,
+                        dragCenter = dragCenter,
+                        resizingId = resizingId,
+                        resizeTarget = resizeTarget,
+                        gridWidthPx = gridWidthPx,
+                        haptic = haptic,
+                        latestWidgets = latestWidgets,
+                        latestOnReorder = latestOnReorder,
+                        onDragStart = { id, center ->
+                            draggingId = id
+                            dragCenter = center
+                        },
+                        onDragMove = { amount ->
+                            val id = draggingId ?: return@WidgetSlot
+                            dragCenter += amount
+                            val list = latestWidgets.value
+                            val hovered = list.firstOrNull { other ->
+                                other.id != id && bounds[other.id]?.contains(dragCenter) == true
+                            }
+                            if (hovered != null) {
+                                val ids = list.map { it.id }.toMutableList()
+                                val from = ids.indexOf(id)
+                                val to = ids.indexOf(hovered.id)
+                                if (from >= 0 && to >= 0 && from != to) {
+                                    ids.removeAt(from)
+                                    ids.add(to, id)
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    latestOnReorder.value(ids)
+                                }
+                            }
+                        },
+                        onDragEnd = { draggingId = null },
+                        onResizePreview = { target ->
+                            if (target != null) {
+                                resizingId = w.id
+                                resizeTarget = target
+                            } else {
+                                resizingId = null
+                                resizeTarget = null
+                            }
+                        },
+                        onResizeCommit = { target ->
+                            resizingId = null
+                            resizeTarget = null
+                            if (target != w.size) onResize(w.id, target)
+                        },
+                        onCycleSize = { onResize(w.id, w.size.next()) },
+                        onRemove = { onRemove(w.id) },
+                        agenda = agenda,
+                        balance = balance,
+                        balanceHint = balanceHint,
+                        networkStatus = networkStatus,
+                        networkHint = networkHint,
+                        onOpenSchedule = onOpenSchedule,
+                        onOpenExam = onOpenExam,
+                        onOpenEcard = onOpenEcard,
+                        onOpenNetwork = onOpenNetwork
+                    )
+                }
+            }
+        }
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val gapPx = WidgetGap.roundToPx()
+        val unitPx = WidgetRowUnit.roundToPx()
+        val cellPx = (width - 3 * gapPx) / 4f
+        fun colsWidth(cols: Int) = (cellPx * cols + gapPx * (cols - 1)).roundToInt()
+        fun rowsHeight(rows: Int) = unitPx * rows + gapPx * (rows - 1)
+
+        // 按配置顺序贪心装箱，算出每个组件的位置（左上角对齐各自行顶）。
+        val positions = IntArray(widgets.size * 2)
+        var y = 0
+        var index = 0
+        while (index < widgets.size) {
+            var usedCols = 0
+            var rowHeight = 0
+            var x = 0
+            val rowStart = index
+            while (index < widgets.size && usedCols + widgets[index].size.cols <= 4) {
+                val w = widgets[index]
+                positions[index * 2] = x
+                positions[index * 2 + 1] = y
+                x += colsWidth(w.size.cols) + gapPx
+                usedCols += w.size.cols
+                rowHeight = maxOf(rowHeight, rowsHeight(w.size.rows))
+                index++
+            }
+            if (index == rowStart) {
+                // 理论上不会出现（最小宽度 2 列），兜底防止死循环。
+                index++
+                continue
+            }
+            y += rowHeight + gapPx
+        }
+        val totalHeight = if (widgets.isEmpty()) 0 else (y - gapPx).coerceAtLeast(0)
+
+        layout(width, totalHeight) {
+            measurables.forEachIndexed { i, measurable ->
+                val w = widgets[i]
+                val placeable = measurable.measure(
+                    Constraints.fixed(colsWidth(w.size.cols), rowsHeight(w.size.rows))
+                )
+                placeable.place(positions[i * 2], positions[i * 2 + 1])
+            }
+        }
+    }
+}
+
+/** 单个小组件槽位：负责拖动位移、换位避让动画、编辑覆盖层。 */
+@Composable
+private fun WidgetSlot(
+    widget: HomeWidget,
+    editMode: Boolean,
+    bounds: MutableMap<String, Rect>,
+    draggingId: String?,
+    dragCenter: Offset,
+    resizingId: String?,
+    resizeTarget: WidgetSize?,
+    gridWidthPx: Int,
+    haptic: HapticFeedback,
+    latestWidgets: State<List<HomeWidget>>,
+    latestOnReorder: State<(List<String>) -> Unit>,
+    onDragStart: (String, Offset) -> Unit,
+    onDragMove: (Offset) -> Unit,
+    onDragEnd: () -> Unit,
+    onResizePreview: (WidgetSize?) -> Unit,
+    onResizeCommit: (WidgetSize) -> Unit,
+    onCycleSize: () -> Unit,
+    onRemove: () -> Unit,
+    agenda: TodayCourse,
+    balance: String?,
+    balanceHint: String,
+    networkStatus: NetworkRepository.Status?,
+    networkHint: String,
+    onOpenSchedule: () -> Unit,
+    onOpenExam: () -> Unit,
+    onOpenEcard: () -> Unit,
+    onOpenNetwork: () -> Unit
+) {
+    val def = homeWidgetDefs.firstOrNull { it.id == widget.id } ?: return
+    val isDragging = draggingId == widget.id
+    val rect = bounds[widget.id]
+
+    // 换位避让动画：槽位位置变化时，从旧位置滑到新位置。
+    val shift = remember(widget.id) { Animatable(Offset.Zero, Offset.VectorConverter) }
+    var lastCenter by remember(widget.id) { mutableStateOf<Offset?>(null) }
+    val center = rect?.center
+    LaunchedEffect(center, isDragging) {
+        if (center != null) {
+            val old = lastCenter
+            if (old != null && !isDragging && center != old) {
+                shift.snapTo(old - center)
+                shift.animateTo(
+                    targetValue = Offset.Zero,
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+                )
+            }
+            lastCenter = center
         }
     }
 
-    Column(
-        modifier = Modifier.onGloballyPositioned { gridWidthPx = it.size.width },
-        verticalArrangement = Arrangement.spacedBy(WidgetGap)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(if (isDragging) 2f else 0f)
+            .onGloballyPositioned { bounds[widget.id] = it.boundsInRoot() }
     ) {
-        rows.forEach { row ->
-            val height = widgetHeight(row.maxOf { it.size })
-            Row(
-                modifier = Modifier.fillMaxWidth().height(height),
-                horizontalArrangement = Arrangement.spacedBy(WidgetGap)
-            ) {
-                row.forEach { w ->
-                    val def = homeWidgetDefs.firstOrNull { it.id == w.id } ?: return@forEach
-                    val isDragging = draggingId == w.id
-                    Box(
-                        modifier = Modifier
-                            .weight(w.size.cols.toFloat())
-                            .fillMaxSize()
-                            .then(
-                                if (isDragging) {
-                                    Modifier
-                                        .graphicsLayer {
-                                            translationX = dragOffset.x
-                                            translationY = dragOffset.y
-                                            scaleX = 1.04f
-                                            scaleY = 1.04f
-                                        }
-                                        .shadow(12.dp, RoundedCornerShape(22.dp))
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .onGloballyPositioned { coords ->
-                                if (draggingId == null) bounds[w.id] = coords.boundsInRoot()
-                            }
-                    ) {
-                        WidgetContent(
-                            def = def,
-                            size = w.size,
-                            agenda = agenda,
-                            balance = balance,
-                            balanceHint = balanceHint,
-                            networkStatus = networkStatus,
-                            networkHint = networkHint,
-                            onOpenSchedule = onOpenSchedule,
-                            onOpenExam = onOpenExam,
-                            onOpenEcard = onOpenEcard,
-                            onOpenNetwork = onOpenNetwork,
-                            interactive = !editMode
-                        )
-                        if (editMode) {
-                            // 长按拖动：松手时按落点找目标位置。
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .pointerInput(w.id, widgets) {
-                                        detectDragGesturesAfterLongPress(
-                                            onDragStart = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                draggingId = w.id
-                                                dragOffset = Offset.Zero
-                                            },
-                                            onDrag = { change, amount ->
-                                                change.consume()
-                                                dragOffset += amount
-                                            },
-                                            onDragEnd = {
-                                                val from = w.id
-                                                val offset = dragOffset
-                                                val startRect = bounds[from]
-                                                draggingId = null
-                                                dragOffset = Offset.Zero
-                                                if (startRect != null) {
-                                                    val center = startRect.center + offset
-                                                    val others = latestWidgets.value.filter { it.id != from }
-                                                    val target = others.minByOrNull { other ->
-                                                        val r = bounds[other.id] ?: return@minByOrNull Float.MAX_VALUE
-                                                        abs(r.center.x - center.x) + abs(r.center.y - center.y)
-                                                    }
-                                                    if (target != null) {
-                                                        val ids = latestWidgets.value.map { it.id }.toMutableList()
-                                                        val fromIndex = ids.indexOf(from)
-                                                        val targetIndex = latestWidgets.value.indexOfFirst { it.id == target.id }
-                                                        if (fromIndex >= 0 && targetIndex >= 0 && fromIndex != targetIndex) {
-                                                            ids.removeAt(fromIndex)
-                                                            ids.add(targetIndex, from)
-                                                            latestOnReorder.value(ids)
-                                                        }
-                                                    }
-                                                }
-                                            },
-                                            onDragCancel = {
-                                                draggingId = null
-                                                dragOffset = Offset.Zero
-                                            }
-                                        )
-                                    }
-                            )
-                            if (resizingId == w.id) {
-                                resizeTarget?.let { target ->
-                                    ResizePreview(target = target, gridWidthPx = gridWidthPx)
-                                }
-                            }
-                            WidgetEditOverlay(
-                                size = w.size,
-                                onRemove = { onRemove(w.id) },
-                                onCycleSize = { onResize(w.id, w.size.next()) },
-                                onResizePreview = { target ->
-                                    if (target != null) {
-                                        resizingId = w.id
-                                        resizeTarget = target
-                                    } else {
-                                        resizingId = null
-                                        resizeTarget = null
-                                    }
-                                },
-                                onResizeCommit = { target ->
-                                    resizingId = null
-                                    resizeTarget = null
-                                    if (target != w.size) onResize(w.id, target)
-                                }
-                            )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    if (isDragging) {
+                        val c = bounds[widget.id]?.center
+                        if (c != null) {
+                            translationX = dragCenter.x - c.x
+                            translationY = dragCenter.y - c.y
                         }
+                        scaleX = 1.04f
+                        scaleY = 1.04f
+                    } else {
+                        translationX = shift.value.x
+                        translationY = shift.value.y
                     }
                 }
-                // 行没填满时补空位，保持半宽组件只占一半。
-                val used = row.sumOf { it.size.cols }
-                if (used < 4) Spacer(Modifier.weight((4 - used).toFloat()))
+                .then(
+                    if (isDragging) Modifier.shadow(12.dp, RoundedCornerShape(22.dp)) else Modifier
+                )
+        ) {
+            WidgetContent(
+                def = def,
+                size = widget.size,
+                agenda = agenda,
+                balance = balance,
+                balanceHint = balanceHint,
+                networkStatus = networkStatus,
+                networkHint = networkHint,
+                onOpenSchedule = onOpenSchedule,
+                onOpenExam = onOpenExam,
+                onOpenEcard = onOpenEcard,
+                onOpenNetwork = onOpenNetwork,
+                interactive = !editMode
+            )
+            if (editMode) {
+                // 长按拖动：拖动过程中悬停到别的组件就实时换位，其他组件自动避让。
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(widget.id) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    bounds[widget.id]?.let { onDragStart(widget.id, it.center) }
+                                },
+                                onDrag = { change, amount ->
+                                    change.consume()
+                                    onDragMove(amount)
+                                },
+                                onDragEnd = { onDragEnd() },
+                                onDragCancel = { onDragEnd() }
+                            )
+                        }
+                )
+                if (resizingId == widget.id) {
+                    resizeTarget?.let { target ->
+                        ResizePreview(target = target, gridWidthPx = gridWidthPx)
+                    }
+                }
+                WidgetEditOverlay(
+                    size = widget.size,
+                    onRemove = onRemove,
+                    onCycleSize = onCycleSize,
+                    onResizePreview = onResizePreview,
+                    onResizeCommit = onResizeCommit
+                )
             }
         }
     }
@@ -662,10 +775,8 @@ private fun WidgetEditOverlay(
                 Icon(
                     imageVector = Icons.Outlined.OpenInFull,
                     contentDescription = "拖动或点按调整大小",
-                    modifier = Modifier.size(13.dp)
+                    modifier = Modifier.size(14.dp)
                 )
-                Spacer(Modifier.width(3.dp))
-                Text(size.label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
             }
         }
     }
