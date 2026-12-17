@@ -330,7 +330,13 @@ private fun WidgetSlot(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .zIndex(if (isDragging) 2f else 0f)
+            .zIndex(
+                when {
+                    isDragging -> 2f
+                    resizingId == widget.id -> 3f
+                    else -> 0f
+                }
+            )
             .onGloballyPositioned { coords ->
                 bounds[widget.id] = coords.boundsInRoot()
                 slotCenters[widget.id] = coords.positionInParent() +
