@@ -26,6 +26,9 @@ actual object SystemCalendar {
     actual fun hasPermission(): Boolean =
         permissions.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
+    /** Android 的授权弹窗走 Activity 的 launcher，这里只报告当前状态。 */
+    actual fun requestAccessBlocking(): Boolean = hasPermission()
+
     /** 优先写主日历；没有主日历就取第一个可写的可见日历。 */
     private fun writableCalendarId(): Long? {
         val projection = arrayOf(

@@ -36,6 +36,10 @@
 	</dict>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<key>NSCalendarsUsageDescription</key>
+	<string>用于把课表和考试安排加入系统日历。</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>用于把课表和考试安排加入系统日历，并识别已添加的日程避免重复。</string>
 	<key>NSCameraUsageDescription</key>
 	<string>用于扫描校园卡二维码。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
