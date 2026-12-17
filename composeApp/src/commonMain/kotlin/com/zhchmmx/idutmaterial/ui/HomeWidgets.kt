@@ -1,5 +1,6 @@
 package com.zhchmmx.idutmaterial.ui
 
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,11 +12,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CreditCard
@@ -24,9 +25,24 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,6 +54,7 @@ import com.zhchmmx.idutmaterial.ui.glass.Card
 import com.zhchmmx.idutmaterial.ui.glass.CardDefaults
 import com.zhchmmx.idutmaterial.ui.glass.Surface
 import com.zhchmmx.idutmaterial.ui.glass.TextButton
+import kotlin.math.abs
 
 /** 一行网格的高度；两行加间距约 174dp，和旧卡片一致。 */
 private val WidgetRowUnit = 82.dp
@@ -57,7 +74,7 @@ private fun widgetHeight(size: WidgetSize) =
 
 /**
  * 首页小组件网格：4 列，按配置顺序贪心装箱成行。
- * 编辑模式下每个组件带删除、尺寸循环、左右移动按钮，点击不再跳转。
+ * 编辑模式下每个组件带移除、尺寸循环按钮，长按可拖动换位置。
  */
 @Composable
 fun HomeWidgetGrid(
@@ -74,7 +91,7 @@ fun HomeWidgetGrid(
     onOpenNetwork: () -> Unit,
     onResize: (String) -> Unit,
     onRemove: (String) -> Unit,
-    onMove: (String, Int) -> Unit
+    onReorder: (List<String>) -> Unit
 ) {
     if (widgets.isEmpty()) {
         Card(
@@ -97,6 +114,13 @@ fun HomeWidgetGrid(
         return
     }
 
+    val bounds = remember { mutableStateMapOf<String, Rect>() }
+    var draggingId by remember { mutableStateOf<String?>(null) }
+    var dragOffset by remember { mutableStateOf(Offset.Zero) }
+    val haptic = LocalHapticFeedback.current
+    val latestWidgets = rememberUpdatedState(widgets)
+    val latestOnReorder = rememberUpdatedState(onReorder)
+
     // 贪心装箱：顺序不变，放不下就换行。
     val rows = mutableListOf<MutableList<HomeWidget>>()
     widgets.forEach { w ->
@@ -118,7 +142,29 @@ fun HomeWidgetGrid(
             ) {
                 row.forEach { w ->
                     val def = homeWidgetDefs.firstOrNull { it.id == w.id } ?: return@forEach
-                    Box(modifier = Modifier.weight(w.size.cols.toFloat())) {
+                    val isDragging = draggingId == w.id
+                    Box(
+                        modifier = Modifier
+                            .weight(w.size.cols.toFloat())
+                            .fillMaxSize()
+                            .then(
+                                if (isDragging) {
+                                    Modifier
+                                        .graphicsLayer {
+                                            translationX = dragOffset.x
+                                            translationY = dragOffset.y
+                                            scaleX = 1.04f
+                                            scaleY = 1.04f
+                                        }
+                                        .shadow(12.dp, RoundedCornerShape(22.dp))
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .onGloballyPositioned { coords ->
+                                if (draggingId == null) bounds[w.id] = coords.boundsInRoot()
+                            }
+                    ) {
                         WidgetContent(
                             def = def,
                             size = w.size,
@@ -134,14 +180,57 @@ fun HomeWidgetGrid(
                             interactive = !editMode
                         )
                         if (editMode) {
+                            // 长按拖动：松手时按落点找目标位置。
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .pointerInput(w.id, widgets) {
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                draggingId = w.id
+                                                dragOffset = Offset.Zero
+                                            },
+                                            onDrag = { change, amount ->
+                                                change.consume()
+                                                dragOffset += amount
+                                            },
+                                            onDragEnd = {
+                                                val from = w.id
+                                                val offset = dragOffset
+                                                val startRect = bounds[from]
+                                                draggingId = null
+                                                dragOffset = Offset.Zero
+                                                if (startRect != null) {
+                                                    val center = startRect.center + offset
+                                                    val others = latestWidgets.value.filter { it.id != from }
+                                                    val target = others.minByOrNull { other ->
+                                                        val r = bounds[other.id] ?: return@minByOrNull Float.MAX_VALUE
+                                                        abs(r.center.x - center.x) + abs(r.center.y - center.y)
+                                                    }
+                                                    if (target != null) {
+                                                        val ids = latestWidgets.value.map { it.id }.toMutableList()
+                                                        val fromIndex = ids.indexOf(from)
+                                                        val targetIndex = latestWidgets.value.indexOfFirst { it.id == target.id }
+                                                        if (fromIndex >= 0 && targetIndex >= 0 && fromIndex != targetIndex) {
+                                                            ids.removeAt(fromIndex)
+                                                            ids.add(targetIndex, from)
+                                                            latestOnReorder.value(ids)
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            onDragCancel = {
+                                                draggingId = null
+                                                dragOffset = Offset.Zero
+                                            }
+                                        )
+                                    }
+                            )
                             WidgetEditOverlay(
                                 size = w.size,
-                                canMoveLeft = widgets.indexOf(w) > 0,
-                                canMoveRight = widgets.indexOf(w) < widgets.lastIndex,
                                 onRemove = { onRemove(w.id) },
-                                onResize = { onResize(w.id) },
-                                onMoveLeft = { onMove(w.id, -1) },
-                                onMoveRight = { onMove(w.id, 1) }
+                                onResize = { onResize(w.id) }
                             )
                         }
                     }
@@ -169,44 +258,59 @@ private fun WidgetContent(
     onOpenNetwork: () -> Unit,
     interactive: Boolean
 ) {
+    val noop: () -> Unit = {}
     when (def.id) {
-        HomeWidgetStore.ID_SCHEDULE -> InfoWidget(
+        HomeWidgetStore.ID_SCHEDULE -> WidgetCard(
             icon = def.icon,
             label = agenda.label,
             title = agenda.title,
             detail = agenda.detail,
-            badge = agenda.badge,
             emphasized = agenda.running || agenda.isExam,
             size = size,
-            onClick = if (!interactive) ({}) else if (agenda.isExam) onOpenExam else onOpenSchedule
+            onClick = when {
+                !interactive -> noop
+                agenda.isExam -> onOpenExam
+                else -> onOpenSchedule
+            }
         )
-        HomeWidgetStore.ID_ECARD -> InfoWidget(
+        HomeWidgetStore.ID_ECARD -> WidgetCard(
             icon = def.icon,
             label = "玉兰卡余额",
             title = balance?.let { "¥$it" } ?: "—",
             detail = if (balance != null) "点击查看流水" else balanceHint,
-            badge = null,
             emphasized = false,
             size = size,
-            onClick = if (interactive) onOpenEcard else ({})
+            onClick = if (interactive) onOpenEcard else noop
         )
-        HomeWidgetStore.ID_NETWORK -> NetworkWidget(
-            status = networkStatus,
-            hint = networkHint,
+        HomeWidgetStore.ID_NETWORK -> WidgetCard(
+            icon = def.icon,
+            label = "校园网流量",
+            title = networkStatus?.let {
+                if (it.totalBytes > 0L) "剩余 ${NetworkUnit.GB.format(it.remainingBytes)}"
+                else "已用 ${NetworkUnit.GB.format(it.usedBytes)}"
+            } ?: networkHint,
+            detail = networkStatus?.let {
+                val feeText = it.feeDisplayText()
+                if (it.totalBytes > 0L) "已用 ${NetworkUnit.GB.format(it.usedBytes)} · 网费 $feeText"
+                else "网费 $feeText"
+            } ?: "点一下查看详情",
+            emphasized = false,
             size = size,
-            onClick = if (interactive) onOpenNetwork else ({})
+            onClick = if (interactive) onOpenNetwork else noop
         )
     }
 }
 
-/** 课表 / 余额这类「图标 + 标签 + 主值 + 说明」的通用组件，按尺寸自适应。 */
+/**
+ * 三个小组件统一的卡片样式（和原校园网卡片一致）：
+ * 左边图标气泡，中间「标签 / 主值 / 说明」，全宽时右边带箭头。
+ */
 @Composable
-private fun InfoWidget(
+private fun WidgetCard(
     icon: ImageVector,
     label: String,
     title: String,
     detail: String,
-    badge: String?,
     emphasized: Boolean,
     size: WidgetSize,
     onClick: () -> Unit
@@ -217,167 +321,83 @@ private fun InfoWidget(
     else MaterialTheme.colorScheme.onSurface
     val muted = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
     else MaterialTheme.colorScheme.onSurfaceVariant
+    val accent = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer
+    else MaterialTheme.colorScheme.primary
+    val compact = size.cols < 4
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(20.dp),
         color = container,
         modifier = Modifier.fillMaxSize(),
         onClick = onClick
     ) {
-        if (size.rows >= 2) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(label, style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = onContainer, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(4.dp))
-                Text(detail, style = MaterialTheme.typography.labelSmall, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (!badge.isNullOrBlank()) {
-                    Spacer(Modifier.height(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.10f)
-                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-                    ) {
-                        Text(
-                            badge,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = if (compact) 12.dp else 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = accent.copy(alpha = 0.10f)
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer
-                    else MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
+                    tint = accent,
+                    modifier = Modifier
+                        .padding(if (compact) 8.dp else 10.dp)
+                        .size(if (compact) 18.dp else 20.dp)
                 )
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(label, style = MaterialTheme.typography.labelSmall, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = onContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (size.cols >= 4) {
-                    Spacer(Modifier.width(8.dp))
+            }
+            Spacer(Modifier.width(if (compact) 10.dp else 12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = title,
+                    style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = onContainer,
+                    maxLines = if (size.rows >= 2) 2 else 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (size.rows >= 2) {
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        detail,
+                        text = detail,
                         style = MaterialTheme.typography.labelSmall,
                         color = muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-        }
-    }
-}
-
-/** 校园网组件：全宽用横排，半宽用竖排，矮条只留主值。 */
-@Composable
-private fun NetworkWidget(
-    status: NetworkRepository.Status?,
-    hint: String,
-    size: WidgetSize,
-    onClick: () -> Unit
-) {
-    val title = status?.let {
-        if (it.totalBytes > 0L) "剩余 ${NetworkUnit.GB.format(it.remainingBytes)}"
-        else "已用 ${NetworkUnit.GB.format(it.usedBytes)}"
-    } ?: hint
-    val detail = status?.let {
-        val feeText = it.feeDisplayText()
-        if (it.totalBytes > 0L) "已用 ${NetworkUnit.GB.format(it.usedBytes)} · 网费 $feeText"
-        else "网费 $feeText"
-    } ?: "点一下查看详情"
-
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-        modifier = Modifier.fillMaxSize(),
-        onClick = onClick
-    ) {
-        if (size.cols >= 4) {
-            Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                NetworkIconBubble()
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("校园网流量", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(3.dp))
-                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (size.rows >= 2) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
+            if (!compact) {
                 Spacer(Modifier.width(8.dp))
-                Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-            }
-        } else {
-            Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Wifi, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("校园网流量", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = if (size.rows >= 2) 2 else 1, overflow = TextOverflow.Ellipsis)
-                if (size.rows >= 2) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
+                Icon(
+                    imageVector = Icons.Outlined.ChevronRight,
+                    contentDescription = null,
+                    tint = muted,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }
 }
 
-@Composable
-private fun NetworkIconBubble() {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.Wifi,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(10.dp).size(20.dp)
-        )
-    }
-}
-
-/** 编辑模式覆盖层：右上删除、右下尺寸循环、左下左右移动。 */
+/** 编辑模式覆盖层：右上移除，右下尺寸循环。 */
 @Composable
 private fun WidgetEditOverlay(
     size: WidgetSize,
-    canMoveLeft: Boolean,
-    canMoveRight: Boolean,
     onRemove: () -> Unit,
-    onResize: () -> Unit,
-    onMoveLeft: () -> Unit,
-    onMoveRight: () -> Unit
+    onResize: () -> Unit
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
         EditChip(
@@ -391,21 +411,6 @@ private fun WidgetEditOverlay(
             modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
         ) {
             Text(size.label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
-        }
-        Row(
-            modifier = Modifier.align(Alignment.BottomStart).padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            if (canMoveLeft) {
-                EditChip(onClick = onMoveLeft) {
-                    Icon(Icons.Outlined.ChevronLeft, contentDescription = "前移", modifier = Modifier.size(14.dp))
-                }
-            }
-            if (canMoveRight) {
-                EditChip(onClick = onMoveRight) {
-                    Icon(Icons.Outlined.ChevronRight, contentDescription = "后移", modifier = Modifier.size(14.dp))
-                }
-            }
         }
     }
 }
@@ -443,18 +448,13 @@ fun AddWidgetPanel(
         Column(Modifier.padding(16.dp)) {
             Text("添加小组件", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
-            if (available.isEmpty()) {
-                Text(
-                    "小组件都在首页了。点组件上的尺寸可以换大小，左右箭头调顺序，叉号移除。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            val hint = if (available.isEmpty()) {
+                "小组件都在首页了。编辑模式下长按组件拖动换位置，点右下角尺寸换大小，右上角叉号移除。"
             } else {
-                Text(
-                    "点组件上的尺寸换大小，左右箭头调顺序，叉号移除。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                "编辑模式下长按组件拖动换位置，点右下角尺寸换大小，右上角叉号移除。"
+            }
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (available.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 available.forEach { def ->
                     Row(

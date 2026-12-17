@@ -125,7 +125,6 @@ fun HomeScreen(
     var widgets by remember(refreshKey, widgetVersion) {
         mutableStateOf(HomeWidgetStore.load(context))
     }
-    var widgetEdit by remember { mutableStateOf(false) }
     val updateWidgets: (List<HomeWidget>) -> Unit = { list ->
         widgets = list
         HomeWidgetStore.save(context, list)
@@ -422,33 +421,34 @@ fun HomeScreen(
         }
 
         item {
-            Column {
-                Text(
-                    text = if (displayName != null) "$displayName，你好！" else "My大工",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = dateText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = if (displayName != null) "$displayName，你好！" else "My大工",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = dateText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(onClick = { editMode = !editMode }) {
+                    Text(if (editMode) "完成" else "编辑")
+                }
             }
         }
 
         item {
-            SectionTitle(
-                text = "小组件",
-                action = if (widgetEdit) "完成" else "编辑",
-                onAction = { widgetEdit = !widgetEdit }
-            )
+            SectionTitle(text = "小组件")
         }
 
         item {
             HomeWidgetGrid(
                 widgets = widgets,
-                editMode = widgetEdit,
+                editMode = editMode,
                 agenda = agenda,
                 balance = balance,
                 balanceHint = balanceHint,
@@ -464,20 +464,15 @@ fun HomeScreen(
                     })
                 },
                 onRemove = { id -> updateWidgets(widgets.filterNot { it.id == id }) },
-                onMove = { id, delta ->
-                    val index = widgets.indexOfFirst { it.id == id }
-                    val target = index + delta
-                    if (index >= 0 && target in widgets.indices) {
-                        val next = widgets.toMutableList()
-                        val item = next.removeAt(index)
-                        next.add(target, item)
-                        updateWidgets(next)
-                    }
+                onReorder = { orderedIds ->
+                    val byId = widgets.associateBy { it.id }
+                    val next = orderedIds.mapNotNull { byId[it] }
+                    if (next.size == widgets.size) updateWidgets(next)
                 }
             )
         }
 
-        if (widgetEdit) {
+        if (editMode) {
             item {
                 AddWidgetPanel(
                     widgets = widgets,
@@ -530,11 +525,7 @@ fun HomeScreen(
         }
 
         item {
-            SectionTitle(
-                text = "常用服务",
-                action = if (editMode) "完成" else "编辑",
-                onAction = { editMode = !editMode }
-            )
+            SectionTitle(text = "常用服务")
         }
 
         if (shortcuts.isEmpty()) {
