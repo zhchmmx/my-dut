@@ -58,6 +58,8 @@ import com.zhchmmx.idutmaterial.data.CampusModule
 import com.zhchmmx.idutmaterial.data.CardRepository
 import com.zhchmmx.idutmaterial.data.ExamData
 import com.zhchmmx.idutmaterial.data.HomeShortcutStore
+import com.zhchmmx.idutmaterial.data.HomeWidget
+import com.zhchmmx.idutmaterial.data.HomeWidgetStore
 import com.zhchmmx.idutmaterial.data.ModuleCatalog
 import com.zhchmmx.idutmaterial.data.NetworkRepository
 import com.zhchmmx.idutmaterial.data.OfficialServiceStore
@@ -116,6 +118,17 @@ fun HomeScreen(
     val updateShortcuts: (List<String>) -> Unit = { ids ->
         shortcutIds = ids
         HomeShortcutStore.save(context, ids)
+    }
+
+    // 首页小组件：顺序、尺寸、显隐都存本地，编辑模式里改。
+    val widgetVersion by HomeWidgetStore.version.collectAsState()
+    var widgets by remember(refreshKey, widgetVersion) {
+        mutableStateOf(HomeWidgetStore.load(context))
+    }
+    var widgetEdit by remember { mutableStateOf(false) }
+    val updateWidgets: (List<HomeWidget>) -> Unit = { list ->
+        widgets = list
+        HomeWidgetStore.save(context, list)
     }
 
     var schedule by remember { mutableStateOf<ScheduleRepository.Schedule?>(null) }
@@ -425,36 +438,56 @@ fun HomeScreen(
         }
 
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                HomeInfoCard(
-                    modifier = Modifier.weight(1.25f),
-                    icon = Icons.Outlined.CalendarMonth,
-                    label = agenda.label,
-                    title = agenda.title,
-                    detail = agenda.detail,
-                    badge = agenda.badge,
-                    emphasized = agenda.running || agenda.isExam,
-                    onClick = if (agenda.isExam) openExam else openSchedule
-                )
-                HomeInfoCard(
-                    modifier = Modifier.weight(0.9f),
-                    icon = Icons.Outlined.CreditCard,
-                    label = "玉兰卡余额",
-                    title = balance?.let { "¥$it" } ?: "—",
-                    detail = if (balance != null) "点击查看流水" else balanceHint,
-                    badge = null,
-                    emphasized = false,
-                    onClick = openEcard
-                )
-            }
+            SectionTitle(
+                text = "小组件",
+                action = if (widgetEdit) "完成" else "编辑",
+                onAction = { widgetEdit = !widgetEdit }
+            )
         }
 
         item {
-            HomeNetworkCard(
-                status = networkStatus,
-                hint = networkHint,
-                onClick = { networkModule?.let(onOpenModule) }
+            HomeWidgetGrid(
+                widgets = widgets,
+                editMode = widgetEdit,
+                agenda = agenda,
+                balance = balance,
+                balanceHint = balanceHint,
+                networkStatus = networkStatus,
+                networkHint = networkHint,
+                onOpenSchedule = openSchedule,
+                onOpenExam = openExam,
+                onOpenEcard = openEcard,
+                onOpenNetwork = { networkModule?.let(onOpenModule) },
+                onResize = { id ->
+                    updateWidgets(widgets.map { w ->
+                        if (w.id == id) w.copy(size = w.size.next()) else w
+                    })
+                },
+                onRemove = { id -> updateWidgets(widgets.filterNot { it.id == id }) },
+                onMove = { id, delta ->
+                    val index = widgets.indexOfFirst { it.id == id }
+                    val target = index + delta
+                    if (index >= 0 && target in widgets.indices) {
+                        val next = widgets.toMutableList()
+                        val item = next.removeAt(index)
+                        next.add(target, item)
+                        updateWidgets(next)
+                    }
+                }
             )
+        }
+
+        if (widgetEdit) {
+            item {
+                AddWidgetPanel(
+                    widgets = widgets,
+                    onAdd = { id ->
+                        if (widgets.none { it.id == id }) {
+                            updateWidgets(widgets + HomeWidget(id, com.zhchmmx.idutmaterial.data.WidgetSize.HALF))
+                        }
+                    }
+                )
+            }
         }
 
         if (!loggedIn) {
@@ -690,161 +723,7 @@ private fun UpdateBannerCard(state: UpdateBannerState) {
     }
 }
 
-@Composable
-private fun HomeNetworkCard(
-    status: NetworkRepository.Status?,
-    hint: String,
-    onClick: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-        modifier = Modifier.fillMaxWidth(),
-        onClick = onClick
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Wifi,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .padding(10.dp)
-                        .size(20.dp)
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = "校园网流量",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = status?.let {
-                        if (it.totalBytes > 0L) "剩余 ${NetworkUnit.GB.format(it.remainingBytes)}"
-                        else "已用 ${NetworkUnit.GB.format(it.usedBytes)}"
-                    } ?: hint,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = status?.let {
-                        val feeText = it.feeDisplayText()
-                        if (it.totalBytes > 0L) {
-                            "已用 ${NetworkUnit.GB.format(it.usedBytes)} · 网费 $feeText"
-                        } else {
-                            "网费 $feeText"
-                        }
-                    } ?: "点一下查看详情",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.Outlined.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun HomeInfoCard(
-    modifier: Modifier,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    title: String,
-    detail: String,
-    badge: String?,
-    emphasized: Boolean,
-    onClick: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = if (emphasized) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-        },
-        modifier = modifier.height(172.dp),
-        onClick = onClick
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer
-                    else MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer
-                else MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = detail,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (!badge.isNullOrBlank()) {
-                Spacer(Modifier.height(8.dp))
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.10f)
-                    else MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-                ) {
-                    Text(
-                        text = badge,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-    }
-}
-
-private data class TodayCourse(
+data class TodayCourse(
     val label: String,
     val title: String,
     val detail: String,
