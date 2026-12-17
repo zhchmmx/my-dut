@@ -51,7 +51,12 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
 
 @Composable
-fun SectionTitle(text: String, action: String? = null, onAction: (() -> Unit)? = null) {
+fun SectionTitle(
+    text: String,
+    action: String? = null,
+    onAction: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -62,6 +67,7 @@ fun SectionTitle(text: String, action: String? = null, onAction: (() -> Unit)? =
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f)
         )
+        if (trailing != null) trailing()
         if (action != null && onAction != null) {
             Text(
                 text = action,

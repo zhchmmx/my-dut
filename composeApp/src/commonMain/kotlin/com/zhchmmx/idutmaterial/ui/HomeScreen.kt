@@ -24,9 +24,11 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.SystemUpdateAlt
 import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Wifi
 import com.zhchmmx.idutmaterial.ui.glass.Button
+import com.zhchmmx.idutmaterial.ui.glass.IconButton
 import com.zhchmmx.idutmaterial.ui.glass.Card
 import com.zhchmmx.idutmaterial.ui.glass.CardDefaults
 import androidx.compose.material3.Icon
@@ -115,6 +117,7 @@ fun HomeScreen(
     }
     // 「编辑」进入编辑模式：长按可拖动排序、每个图标带删除叉；「完成」退出。
     var editMode by remember { mutableStateOf(false) }
+    var showWidgetPicker by remember { mutableStateOf(false) }
     val updateShortcuts: (List<String>) -> Unit = { ids ->
         shortcutIds = ids
         HomeShortcutStore.save(context, ids)
@@ -442,7 +445,20 @@ fun HomeScreen(
         }
 
         item {
-            SectionTitle(text = "小组件")
+            SectionTitle(
+                text = "小组件",
+                trailing = if (editMode) {
+                    {
+                        IconButton(onClick = { showWidgetPicker = true }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = "添加小组件",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                } else null
+            )
         }
 
         item {
@@ -470,19 +486,6 @@ fun HomeScreen(
                     if (next.size == widgets.size) updateWidgets(next)
                 }
             )
-        }
-
-        if (editMode) {
-            item {
-                AddWidgetPanel(
-                    widgets = widgets,
-                    onAdd = { id ->
-                        if (widgets.none { it.id == id }) {
-                            updateWidgets(widgets + HomeWidget(id, com.zhchmmx.idutmaterial.data.WidgetSize.HALF))
-                        }
-                    }
-                )
-            }
         }
 
         if (!loggedIn) {
@@ -583,6 +586,18 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (showWidgetPicker) {
+        WidgetPickerSheet(
+            widgets = widgets,
+            onAdd = { id ->
+                if (widgets.none { it.id == id }) {
+                    updateWidgets(widgets + HomeWidget(id, com.zhchmmx.idutmaterial.data.WidgetSize.HALF))
+                }
+            },
+            onDismiss = { showWidgetPicker = false }
+        )
     }
 }
 
