@@ -50,14 +50,24 @@ actual object SystemCalendar {
         }.getOrNull()
     }
 
-    actual fun existingKeys(): Set<String> {
-        if (!hasPermission()) return emptySet()
-        val projection = arrayOf(CalendarContract.Events.DESCRIPTION)
+    /** 描述里第一行形如 `MyDUT-XXX|key` 的标记行。 */
+    private fun markerLine(description: String?): String? =
+        description?.lineSequence()
+            ?.map { it.trim() }
+            ?.firstOrNull { it.startsWith(KEY_MARKER) && it.contains('|') }
+
+    /** 日历里由本 App 写入的日程：事件 id + 标记行。 */
+    private fun markedEvents(): List<Pair<Long, String>> {
+        if (!hasPermission()) return emptyList()
+        val projection = arrayOf(
+            CalendarContract.Events._ID,
+            CalendarContract.Events.DESCRIPTION
+        )
         val selection = "${CalendarContract.Events.DESCRIPTION} LIKE ? AND " +
             "${CalendarContract.Events.DELETED} = 0"
         val args = arrayOf("%$KEY_MARKER%")
         return runCatching {
-            val keys = mutableSetOf<String>()
+            val list = mutableListOf<Pair<Long, String>>()
             context.contentResolver.query(
                 CalendarContract.Events.CONTENT_URI,
                 projection,
@@ -66,17 +76,19 @@ actual object SystemCalendar {
                 null
             )?.use { cursor ->
                 while (cursor.moveToNext()) {
-                    val description = cursor.getString(0) ?: continue
-                    val line = description.lineSequence()
-                        .map { it.trim() }
-                        .firstOrNull { it.startsWith(KEY_MARKER) && it.contains('|') }
-                        ?: continue
-                    keys += line.substringAfter('|').trim()
+                    val id = cursor.getLong(0)
+                    val line = markerLine(cursor.getString(1)) ?: continue
+                    list += id to line
                 }
             }
-            keys
-        }.getOrDefault(emptySet())
+            list
+        }.getOrDefault(emptyList())
     }
+
+    actual fun existingKeys(): Set<String> =
+        markedEvents().map { it.second.substringAfter('|').trim() }.toSet()
+
+    actual fun existingMarkers(): Set<String> = markedEvents().map { it.second }.toSet()
 
     actual fun insert(draft: CalendarEventDraft): Boolean {
         if (!hasPermission()) return false
@@ -104,5 +116,22 @@ actual object SystemCalendar {
             context.contentResolver.insert(CalendarContract.Reminders.CONTENT_URI, reminder)
             true
         }.getOrDefault(false)
+    }
+
+    actual fun delete(match: (String) -> Boolean): Int {
+        if (!hasPermission()) return 0
+        val targets = markedEvents().filter { match(it.second) }
+        var deleted = 0
+        targets.forEach { (id, _) ->
+            val count = runCatching {
+                context.contentResolver.delete(
+                    CalendarContract.Events.CONTENT_URI,
+                    "${CalendarContract.Events._ID} = ?",
+                    arrayOf(id.toString())
+                )
+            }.getOrDefault(0)
+            deleted += count
+        }
+        return deleted
     }
 }

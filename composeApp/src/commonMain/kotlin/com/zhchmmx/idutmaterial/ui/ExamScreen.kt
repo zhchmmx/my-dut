@@ -17,7 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Refresh
 import com.zhchmmx.idutmaterial.ui.glass.Button
@@ -54,6 +54,7 @@ data class ExamCalendarUi(
     /** 正在写入日历。 */
     val busy: Boolean,
     val onAddOne: (ExamRecord) -> Unit,
+    val onRemoveOne: (ExamRecord) -> Unit,
     val onAddAll: () -> Unit
 )
 
@@ -221,7 +222,7 @@ private fun ExamContent(
                         Spacer(Modifier.height(6.dp))
                         Text(
                             if (addedCount == 0) "已加入日历的考试不会重复添加"
-                            else "已加入 $addedCount / ${data.records.size} 场",
+                            else "已加入 $addedCount / ${data.records.size} 场，单场可从日历删除",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -323,17 +324,19 @@ private fun ExamCard(record: ExamRecord, calendar: ExamCalendarUi?) {
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(
-                        onClick = { calendar.onAddOne(record) },
-                        enabled = !calendar.busy && key != null && !added
+                        onClick = {
+                            if (added) calendar.onRemoveOne(record) else calendar.onAddOne(record)
+                        },
+                        enabled = !calendar.busy && key != null
                     ) {
                         Icon(
-                            if (added) Icons.Outlined.EventAvailable else Icons.Outlined.CalendarMonth,
+                            if (added) Icons.Outlined.Delete else Icons.Outlined.CalendarMonth,
                             contentDescription = null
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
                             when {
-                                added -> "已加入日历"
+                                added -> "从日历删除"
                                 key == null -> "时间无法识别"
                                 else -> "加入日历"
                             }

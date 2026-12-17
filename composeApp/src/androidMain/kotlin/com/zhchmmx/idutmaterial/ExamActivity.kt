@@ -116,6 +116,24 @@ class ExamActivity : ComponentActivity() {
         }
     }
 
+    private fun removeFromCalendar(record: ExamRecord) {
+        if (calendarBusy) return
+        calendarBusy = true
+        lifecycleScope.launch {
+            val removed = withContext(Dispatchers.IO) {
+                runCatching { ExamCalendar.remove(record) }.getOrDefault(0)
+            }
+            calendarKeys = withContext(Dispatchers.IO) {
+                runCatching { ExamCalendar.existingKeys() }.getOrDefault(emptySet())
+            }
+            calendarBusy = false
+            toast(
+                this@ExamActivity,
+                if (removed > 0) "已从日历删除" else "日历里没找到这场考试"
+            )
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -146,6 +164,9 @@ class ExamActivity : ComponentActivity() {
                             busy = calendarBusy,
                             onAddOne = { record ->
                                 withCalendarPermission { addToCalendar(listOf(record)) }
+                            },
+                            onRemoveOne = { record ->
+                                withCalendarPermission { removeFromCalendar(record) }
                             },
                             onAddAll = {
                                 val records = (state as? ExamUiState.Content)?.data?.records.orEmpty()

@@ -36,6 +36,7 @@ class ScheduleActivity : ComponentActivity() {
     private var state by mutableStateOf<ScheduleUiState>(ScheduleUiState.Loading)
     private var selectedWeek by mutableStateOf<Int?>(null)
     private var calendarBusy by mutableStateOf(false)
+    private var calendarAdded by mutableStateOf(false)
     private var pendingCalendarAction: (() -> Unit)? = null
 
     private val calendarPermissionLauncher = registerForActivityResult(
@@ -44,6 +45,7 @@ class ScheduleActivity : ComponentActivity() {
         val action = pendingCalendarAction
         pendingCalendarAction = null
         if (grants.values.all { it }) {
+            refreshCalendarState()
             action?.invoke()
         } else {
             toast(this@ScheduleActivity, "需要日历权限才能把课表加入日历")
@@ -65,6 +67,34 @@ class ScheduleActivity : ComponentActivity() {
         )
     }
 
+    /** 读一遍日历，看本 App 有没有写过课表日程。 */
+    private fun refreshCalendarState() {
+        if (!SystemCalendar.supported) return
+        lifecycleScope.launch {
+            calendarAdded = withContext(Dispatchers.IO) {
+                runCatching { ScheduleCalendar.hasAdded() }.getOrDefault(false)
+            }
+        }
+    }
+
+    private fun removeFromCalendar() {
+        if (calendarBusy) return
+        calendarBusy = true
+        lifecycleScope.launch {
+            val removed = withContext(Dispatchers.IO) {
+                runCatching { ScheduleCalendar.removeAll() }.getOrDefault(0)
+            }
+            calendarAdded = withContext(Dispatchers.IO) {
+                runCatching { ScheduleCalendar.hasAdded() }.getOrDefault(false)
+            }
+            calendarBusy = false
+            toast(
+                this@ScheduleActivity,
+                if (removed > 0) "已从日历删除 $removed 条课表日程" else "日历里没有本 App 写入的课表日程"
+            )
+        }
+    }
+
     private fun addToCalendar() {
         val schedule = (state as? ScheduleUiState.Content)?.schedule ?: return
         if (calendarBusy) return
@@ -80,6 +110,9 @@ class ScheduleActivity : ComponentActivity() {
             }
             val outcome = withContext(Dispatchers.IO) {
                 runCatching { ScheduleCalendar.add(schedule) }.getOrNull()
+            }
+            calendarAdded = withContext(Dispatchers.IO) {
+                runCatching { ScheduleCalendar.hasAdded() }.getOrDefault(false)
             }
             calendarBusy = false
             val message = when {
@@ -127,12 +160,24 @@ class ScheduleActivity : ComponentActivity() {
                         } else {
                             null
                         },
+                        onRemoveFromCalendar = if (SystemCalendar.supported) {
+                            { withCalendarPermission { removeFromCalendar() } }
+                        } else {
+                            null
+                        },
+                        calendarAdded = calendarAdded,
                         calendarBusy = calendarBusy
                     )
                 }
             }
         }
         load()
+        refreshCalendarState()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshCalendarState()
     }
 
     private fun load() {

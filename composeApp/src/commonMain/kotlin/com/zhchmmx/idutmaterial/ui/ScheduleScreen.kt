@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Person
@@ -98,6 +99,8 @@ fun ScheduleScreen(
     onOpenWeb: () -> Unit,
     onLogin: () -> Unit,
     onAddToCalendar: (() -> Unit)? = null,
+    onRemoveFromCalendar: (() -> Unit)? = null,
+    calendarAdded: Boolean = false,
     calendarBusy: Boolean = false
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -141,10 +144,24 @@ fun ScheduleScreen(
                                 if (onAddToCalendar != null) {
                                     add(
                                         AppMenuItem(
-                                            text = if (calendarBusy) "正在加入日历…" else "加入日历",
-                                            icon = Icons.Outlined.CalendarMonth,
+                                            text = when {
+                                                calendarBusy -> "正在处理日历…"
+                                                calendarAdded -> "从日历删除"
+                                                else -> "加入日历"
+                                            },
+                                            icon = if (calendarAdded) {
+                                                Icons.Outlined.Delete
+                                            } else {
+                                                Icons.Outlined.CalendarMonth
+                                            },
                                             enabled = !calendarBusy,
-                                            onClick = onAddToCalendar
+                                            onClick = {
+                                                if (calendarAdded) {
+                                                    onRemoveFromCalendar?.invoke()
+                                                } else {
+                                                    onAddToCalendar()
+                                                }
+                                            }
                                         )
                                     )
                                 }

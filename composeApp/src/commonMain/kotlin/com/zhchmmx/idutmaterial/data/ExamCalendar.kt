@@ -71,7 +71,19 @@ object ExamCalendar {
     /** 日历里已经添加过的考试 key；不支持或没权限时返回空集合。 */
     fun existingKeys(): Set<String> {
         if (!SystemCalendar.supported || !SystemCalendar.hasPermission()) return emptySet()
-        return SystemCalendar.existingKeys()
+        return SystemCalendar.existingMarkers()
+            .filter { it.startsWith(KEY_MARKER) }
+            .map { it.substringAfter('|').trim() }
+            .toSet()
+    }
+
+    /** 把这场考试从日历里删掉，返回删掉几条。 */
+    fun remove(record: ExamRecord): Int {
+        val key = keyOf(record) ?: return 0
+        if (!SystemCalendar.supported || !SystemCalendar.hasPermission()) return 0
+        return SystemCalendar.delete { line ->
+            line.startsWith(KEY_MARKER) && line.substringAfter('|').trim() == key
+        }
     }
 
     /** 逐条写入，已存在的跳过。 */
@@ -79,7 +91,7 @@ object ExamCalendar {
         if (!SystemCalendar.supported || !SystemCalendar.hasPermission()) {
             return Outcome(added = 0, skipped = 0, failed = records.size, unparsed = 0)
         }
-        val existing = SystemCalendar.existingKeys()
+        val existing = existingKeys()
         var added = 0
         var skipped = 0
         var failed = 0

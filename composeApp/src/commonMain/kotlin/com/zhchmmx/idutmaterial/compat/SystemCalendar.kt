@@ -30,6 +30,12 @@ expect object SystemCalendar {
     /** 日历里已经存在的日程 key（按描述里的标记识别），没权限时返回空集合。 */
     fun existingKeys(): Set<String>
 
+    /** 日历里已经存在的标记行（含 `MyDUT-` 前缀），没权限时返回空集合。 */
+    fun existingMarkers(): Set<String>
+
     /** 写入一条日程，成功返回 true。 */
     fun insert(draft: CalendarEventDraft): Boolean
+
+    /** 删除本 App 写入的日程；[match] 收到标记行，返回 true 的删掉。返回删除条数。 */
+    fun delete(match: (String) -> Boolean): Int
 }

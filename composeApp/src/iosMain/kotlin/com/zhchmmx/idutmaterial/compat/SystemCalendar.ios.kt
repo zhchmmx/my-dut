@@ -12,5 +12,9 @@ actual object SystemCalendar {
 
     actual fun existingKeys(): Set<String> = emptySet()
 
+    actual fun existingMarkers(): Set<String> = emptySet()
+
     actual fun insert(draft: CalendarEventDraft): Boolean = false
+
+    actual fun delete(match: (String) -> Boolean): Int = 0
 }
