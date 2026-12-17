@@ -120,8 +120,6 @@ fun glassWebBackgroundColor(context: Context): Int {
 private fun GlassCircleButton(
     onClick: () -> Unit,
     backdrop: PrismalBackdrop,
-    tint: Color,
-    tintAlpha: Float,
     content: @Composable () -> Unit
 ) {
     PrismalGlassButton(
@@ -129,8 +127,6 @@ private fun GlassCircleButton(
         backdrop = backdrop,
         modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp),
         height = null,
-        tint = tint,
-        tintAlpha = tintAlpha,
         shape = { PrismalCapsule() },
         blurRadius = 9.dp,
         refractionHeight = 10.dp,
@@ -193,9 +189,7 @@ private fun GlassWebBarContent(
         ) {
             GlassCircleButton(
                 onClick = onBack,
-                backdrop = layer,
-                tint = gc.glassTint,
-                tintAlpha = gc.glassTintAlpha
+                backdrop = layer
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -214,9 +208,7 @@ private fun GlassWebBarContent(
             )
             GlassCircleButton(
                 onClick = onMore,
-                backdrop = layer,
-                tint = gc.glassTint,
-                tintAlpha = gc.glassTintAlpha
+                backdrop = layer
             ) {
                 Icon(
                     imageVector = Icons.Default.MoreVert,

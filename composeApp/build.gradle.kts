@@ -91,8 +91,8 @@ android {
         minSdk = 26
         targetSdk = 34
         // 工具链升级后的测试版；只有版本号和构建配置变化，业务代码零改动。
-        versionCode = 10916
-        versionName = "1.9.16-prismal-test"
+        versionCode = 10917
+        versionName = "1.9.17-prismal-test"
     }
 
     signingConfigs {
