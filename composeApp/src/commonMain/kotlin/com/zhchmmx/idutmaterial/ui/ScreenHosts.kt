@@ -460,7 +460,9 @@ fun NetworkHost(navigator: Navigator, onBack: () -> Unit) {
             }
             is NetworkRepository.Result.Error -> {
                 NetworkRepository.cached(context, campus)?.let {
-                    state = NetworkUiState.Content(it, fromCache = true, notice = result.message)
+                    state = NetworkUiState.Content(it, fromCache = true, refreshing = true)
+                } ?: run {
+                    state = NetworkUiState.Loading
                 }
                 val reader = NetworkWebReader(
                     activity = webHostOrNull(context),
@@ -470,8 +472,11 @@ fun NetworkHost(navigator: Navigator, onBack: () -> Unit) {
                         state = NetworkUiState.Content(stable, fromCache = false)
                     },
                     onFailure = { message ->
-                        if (NetworkRepository.cached(context, campus) == null) {
-                            state = NetworkUiState.Failure(message)
+                        val cache = NetworkRepository.cached(context, campus)
+                        state = if (cache != null) {
+                            NetworkUiState.Content(cache, fromCache = true, notice = message)
+                        } else {
+                            NetworkUiState.Failure(message)
                         }
                     }
                 )

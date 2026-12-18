@@ -114,11 +114,17 @@ object LibraryRepository {
         context.getSharedPreferences(PREFS, 0).edit().putString(KEY_TOKEN, token).apply()
     }
 
-    private suspend fun ensureToken(context: Context): String? {
-        val cachedToken = context.getSharedPreferences(PREFS, 0).getString(KEY_TOKEN, null)
-        if (!cachedToken.isNullOrBlank() && cachedToken.length > 100) return cachedToken
+    private suspend fun ensureToken(context: Context): String? = accessToken(context)
+
+    /** 供其他 i大工接口（如校园网流量）复用的 accessToken。 */
+    suspend fun accessToken(context: Context, forceRefresh: Boolean = false): String? {
+        val prefs = context.getSharedPreferences(PREFS, 0)
+        if (!forceRefresh) {
+            val cachedToken = prefs.getString(KEY_TOKEN, null)
+            if (!cachedToken.isNullOrBlank() && cachedToken.length > 100) return cachedToken
+        }
         val fresh = exchangeToken() ?: return null
-        saveToken(context, fresh)
+        prefs.edit().putString(KEY_TOKEN, fresh).apply()
         return fresh
     }
 

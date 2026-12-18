@@ -181,7 +181,7 @@ class NetworkWebReader(
                 return@launch
             }
             engine = eng
-            runCatching {
+            try {
                 AuthManager.injectSession(com.zhchmmx.idutmaterial.compat.platformContext())
                 eng.load(ModuleCatalog.NETWORK_SELF)
                 delay(1000)
@@ -203,8 +203,10 @@ class NetworkWebReader(
                     if (ctx != null) Diagnostics.log(ctx, "网页兜底：读取超时（${attempts}次）")
                     fail("网页数据读取超时")
                 }
-            }.onFailure {
-                if (ctx != null) Diagnostics.log(ctx, "网页兜底：加载异常(${it.message?.take(48) ?: it::class.simpleName})")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                if (ctx != null) Diagnostics.log(ctx, "网页兜底：加载异常(${e.message?.take(48) ?: e::class.simpleName})")
                 if (!finished) fail("网页加载失败")
             }
         }

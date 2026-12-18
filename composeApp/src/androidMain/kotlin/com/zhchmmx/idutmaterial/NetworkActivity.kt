@@ -57,7 +57,7 @@ class NetworkActivity : ComponentActivity() {
                         state = state,
                         showNetPay = campus != Campus.PANJIN,
                         onBack = { finish() },
-                        onRefresh = { load() },
+                        onRefresh = { if (webReader == null) load() },
                         onLogin = {
                             startActivity(
                                 Intent(this@NetworkActivity, LoginActivity::class.java)
@@ -201,7 +201,10 @@ class NetworkActivity : ComponentActivity() {
                         "网络页：直连失败，转网页兜底"
                     )
                     NetworkRepository.cached(this@NetworkActivity, campus)?.let {
-                        state = NetworkUiState.Content(it, fromCache = true, notice = result.message)
+                        // 网页兜底还在进行中，先按「正在同步」显示，失败后 loadViaWeb 再给提示。
+                        state = NetworkUiState.Content(it, fromCache = true, refreshing = true)
+                    } ?: run {
+                        state = NetworkUiState.Loading
                     }
                     loadViaWeb(current)
                 }

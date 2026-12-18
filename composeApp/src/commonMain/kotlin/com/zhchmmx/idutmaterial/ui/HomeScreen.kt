@@ -341,9 +341,9 @@ fun HomeScreen(
             }
 
             is NetworkRepository.Result.Error -> {
-                if (networkStatus == null) networkHint = "正在从网页同步流量…"
                 val activity = webHostOrNull(context)
                 if (activity != null) {
+                    networkHint = "正在同步校园网流量…"
                     networkWebReader?.cancel()
                     val deferred = CompletableDeferred<NetworkRepository.Status?>()
                     val reader = NetworkWebReader(

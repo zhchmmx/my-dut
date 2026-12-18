@@ -10,6 +10,7 @@ import com.zhchmmx.idut.json.JSONObject
 import com.zhchmmx.idut.http.Http
 import com.zhchmmx.idut.platform.CookieBridge
 import com.zhchmmx.idut.util.nowMillis
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
@@ -33,6 +34,10 @@ object NetworkRepository {
 
     const val TOTAL_BYTES = 150L * 1024 * 1024 * 1024
     private const val API = "http://172.20.30.1/drcom/chkstatus?callback="
+    private const val APIM_FLOW_API = "https://apim.dlut.edu.cn/sems-tp-nup/weChat/getWlzzList"
+    private const val APIM_UA =
+        "Mozilla/5.0 (Linux; Android 14; PJU110) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/120.0.6099.144 Mobile Safari/537.36 iDaGong/5.1.0"
     private const val PANJIN_BASE = "http://pjrz.dlut.edu.cn"
     const val PANJIN_OVERVIEW_API = "$PANJIN_BASE/sam/api/userself/package/overview"
     private const val PANJIN_FLOW_API = "$PANJIN_BASE/sam/api/userself/package/flow"
@@ -119,17 +124,98 @@ object NetworkRepository {
      * 交给网页兜底，避免把别人的账号状态显示成自己的。
      */
     suspend fun load(context: Context? = null): Result {
-        if (context != null && !isCampusLikeNetwork(context)) {
-            Diagnostics.log(context, "校园网直连：跳过，当前不是 WiFi/以太网")
-            return Result.Error("请稍后重试")
-        }
         var last: Result = Result.Error("请稍后重试")
-        repeat(2) { attempt ->
-            last = loadOnce(context, attempt + 1)
-            if (last is Result.Ok) return last
-            if (attempt == 0) runCatching { delay(380L) }
+        if (context != null && !isCampusLikeNetwork(context)) {
+            // 不是 WiFi/以太网时直连内网地址不可达，直接走 i大工接口（4G/5G 或挂 VPN 也能用）。
+            Diagnostics.log(context, "校园网直连：跳过，当前不是 WiFi/以太网")
+        } else {
+            repeat(2) { attempt ->
+                last = loadOnce(context, attempt + 1)
+                if (last is Result.Ok) return last
+                if (attempt == 0) runCatching { delay(380L) }
+            }
+        }
+        if (context != null) {
+            val viaApi = loadViaApim(context)
+            if (viaApi is Result.Ok) return viaApi
         }
         return last
+    }
+
+    /**
+     * 走 i大工 apim 接口（getWlzzList）取流量和网费，需要 CAS 换取的 accessToken。
+     * 不依赖校园内网，非 WiFi、开启 VPN 时也能拿到数据。
+     */
+    private suspend fun loadViaApim(context: Context): Result {
+        return try {
+            var token = LibraryRepository.accessToken(context)
+            if (token.isNullOrBlank()) {
+                Diagnostics.log(context, "校园网接口兜底：拿不到 accessToken")
+                return Result.Error("请稍后重试")
+            }
+            var data = fetchWlzzList(token)
+            if (data == null) {
+                token = LibraryRepository.accessToken(context, forceRefresh = true)
+                if (!token.isNullOrBlank()) data = fetchWlzzList(token)
+            }
+            if (data == null) {
+                Diagnostics.log(context, "校园网接口兜底：接口没有返回有效数据")
+                return Result.Error("请稍后重试")
+            }
+            val usedGb = data.optString("dynamicUsedFlow").replace(",", "").trim().toDoubleOrNull()
+            val remainGb = data.optString("dynamicRemainFlow").replace(",", "").trim().toDoubleOrNull()
+            if (usedGb == null || remainGb == null || usedGb < 0.0 || remainGb < 0.0) {
+                Diagnostics.log(context, "校园网接口兜底：流量字段异常")
+                return Result.Error("请稍后重试")
+            }
+            val feeYuan = data.optString("fee").replace(",", "").trim().toDoubleOrNull()
+            val usedBytes = (usedGb * 1024.0 * 1024.0 * 1024.0).toLong()
+            val remainBytes = (remainGb * 1024.0 * 1024.0 * 1024.0).toLong()
+            if (usedBytes < 0L || usedBytes > MAX_SANE_BYTES) {
+                Diagnostics.log(context, "校园网接口兜底：流量超出合理范围($usedBytes)")
+                return Result.Error("请稍后重试")
+            }
+            val feeUnits = feeYuan
+                ?.takeIf { it >= 0.0 && it <= 100_000.0 }
+                ?.let { (it * 10000.0).roundToInt() }
+            Diagnostics.log(context, "校园网接口兜底：成功")
+            Result.Ok(
+                Status(
+                    usedBytes = usedBytes,
+                    feeUnits = feeUnits,
+                    ip = null,
+                    onlineSeconds = null,
+                    updatedAt = nowMillis(),
+                    source = "api",
+                    totalBytes = (usedBytes + remainBytes).coerceAtLeast(usedBytes),
+                    remainingBytesOverride = remainBytes
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Diagnostics.log(context, "校园网接口兜底：异常(${e.message?.take(48) ?: e::class.simpleName})")
+            Result.Error("请稍后重试")
+        }
+    }
+
+    private suspend fun fetchWlzzList(token: String): JSONObject? {
+        val res = Http.request(
+            url = APIM_FLOW_API,
+            method = "POST",
+            headers = mapOf(
+                "Content-Type" to "application/json;charset=utf-8",
+                "Authorization" to "Bearer $token",
+                "Origin" to "https://portal.dlut.edu.cn",
+                "Referer" to "https://portal.dlut.edu.cn/",
+                "User-Agent" to APIM_UA
+            ),
+            body = "{}"
+        )
+        if (res.code !in 200..299) return null
+        val json = runCatching { JSONObject(res.body) }.getOrNull() ?: return null
+        if (json.optInt("code") != 200) return null
+        return json.optJSONObject("data")
     }
 
     private suspend fun loadOnce(context: Context?, attempt: Int): Result {
