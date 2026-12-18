@@ -11,6 +11,7 @@ import com.zhchmmx.idutmaterial.compat.WebHost
 import com.zhchmmx.idutmaterial.compat.webHostOrNull
 import com.zhchmmx.idutmaterial.compat.PlatformContext as Context
 import com.zhchmmx.idutmaterial.data.AuthManager
+import com.zhchmmx.idutmaterial.data.Diagnostics
 import com.zhchmmx.idutmaterial.data.ModuleCatalog
 import com.zhchmmx.idutmaterial.data.NetworkRepository
 import kotlinx.coroutines.CoroutineScope
@@ -169,10 +170,13 @@ class NetworkWebReader(
 
     fun start() {
         if (finished) return
+        val ctx = runCatching { com.zhchmmx.idutmaterial.compat.platformContext() }.getOrNull()
         job = readerScope.launch {
+            if (ctx != null) Diagnostics.log(ctx, "网页兜底：开始加载")
             val eng = runCatching { createHiddenWebEngine(activity, WebUa.DEFAULT + WebUa.WEISHAO_UA_SUFFIX) }
                 .getOrNull()
             if (eng == null || finished) {
+                if (ctx != null) Diagnostics.log(ctx, "网页兜底：创建 WebView 失败")
                 if (!finished) { finished = true; onFailure("网页加载失败") }
                 return@launch
             }
@@ -181,6 +185,7 @@ class NetworkWebReader(
                 AuthManager.injectSession(com.zhchmmx.idutmaterial.compat.platformContext())
                 eng.load(ModuleCatalog.NETWORK_SELF)
                 delay(1000)
+                if (ctx != null) Diagnostics.log(ctx, "网页兜底：页面已加载，开始读取")
                 var attempts = 0
                 while (!finished && attempts < MAX_ATTEMPTS) {
                     attempts += 1
@@ -188,13 +193,20 @@ class NetworkWebReader(
                     val payload = parse(raw)
                     val status = payload?.let { buildStatus(it) }
                     if (status != null) {
+                        if (ctx != null) Diagnostics.log(ctx, "网页兜底：读取成功（第${attempts}次）")
                         finish(status)
                         return@launch
                     }
                     delay(INTERVAL_MS)
                 }
-                if (!finished) fail("网页数据读取超时")
-            }.onFailure { if (!finished) fail("网页加载失败") }
+                if (!finished) {
+                    if (ctx != null) Diagnostics.log(ctx, "网页兜底：读取超时（${attempts}次）")
+                    fail("网页数据读取超时")
+                }
+            }.onFailure {
+                if (ctx != null) Diagnostics.log(ctx, "网页兜底：加载异常(${it.message?.take(48) ?: it::class.simpleName})")
+                if (!finished) fail("网页加载失败")
+            }
         }
     }
 

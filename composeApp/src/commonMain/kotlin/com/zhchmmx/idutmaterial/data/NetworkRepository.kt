@@ -120,18 +120,19 @@ object NetworkRepository {
      */
     suspend fun load(context: Context? = null): Result {
         if (context != null && !isCampusLikeNetwork(context)) {
+            Diagnostics.log(context, "校园网直连：跳过，当前不是 WiFi/以太网")
             return Result.Error("请稍后重试")
         }
         var last: Result = Result.Error("请稍后重试")
         repeat(2) { attempt ->
-            last = loadOnce(context)
+            last = loadOnce(context, attempt + 1)
             if (last is Result.Ok) return last
             if (attempt == 0) runCatching { delay(380L) }
         }
         return last
     }
 
-    private suspend fun loadOnce(context: Context?): Result {
+    private suspend fun loadOnce(context: Context?, attempt: Int): Result {
         return try {
             val r = Http.request(
                 url = API + "&_t=" + nowMillis(),
@@ -143,24 +144,43 @@ object NetworkRepository {
             )
             val code = r.code
             val text = r.body
-            if (code !in 200..299) return Result.Error("请稍后重试")
+            if (code !in 200..299) {
+                if (context != null) Diagnostics.log(context, "校园网直连第${attempt}次：HTTP $code")
+                return Result.Error("请稍后重试")
+            }
 
             val start = text.indexOf('{')
             val end = text.lastIndexOf('}')
-            if (start < 0 || end <= start) return Result.Error("请稍后重试")
+            if (start < 0 || end <= start) {
+                if (context != null) Diagnostics.log(context, "校园网直连第${attempt}次：响应不是 JSON")
+                return Result.Error("请稍后重试")
+            }
             val json = JSONObject(text.substring(start, end + 1))
-            if (json.optInt("result", 0) != 1) return Result.Error("请稍后重试")
+            if (json.optInt("result", 0) != 1) {
+                if (context != null) Diagnostics.log(context, "校园网直连第${attempt}次：result=${json.optInt("result", 0)}")
+                return Result.Error("请稍后重试")
+            }
 
             val used = json.optLong("flow", -1L)
-            if (used < 0L || used > MAX_SANE_BYTES) return Result.Error("请稍后重试")
+            if (used < 0L || used > MAX_SANE_BYTES) {
+                if (context != null) Diagnostics.log(context, "校园网直连第${attempt}次：flow 异常($used)")
+                return Result.Error("请稍后重试")
+            }
             val fee = json.optInt("fee", -1).takeIf { it >= 0 }
-            if (fee != null && fee > 10_000_000) return Result.Error("请稍后重试")
+            if (fee != null && fee > 10_000_000) {
+                if (context != null) Diagnostics.log(context, "校园网直连第${attempt}次：fee 异常($fee)")
+                return Result.Error("请稍后重试")
+            }
             val ip = json.optString("v4ip").takeIf { it.isNotBlank() }
                 ?: json.optString("v46ip").takeIf { it.isNotBlank() }
             if (context != null && ip != null) {
                 val local = localIpv4(context)
-                if (local != null && ip != local) return Result.Error("请稍后重试")
+                if (local != null && ip != local) {
+                    Diagnostics.log(context, "校园网直连第${attempt}次：IP 与本机不一致（本机${maskIp(local)} / 接口${maskIp(ip)}）")
+                    return Result.Error("请稍后重试")
+                }
             }
+            if (context != null) Diagnostics.log(context, "校园网直连第${attempt}次：成功")
             Result.Ok(
                 Status(
                     usedBytes = used,
@@ -171,9 +191,16 @@ object NetworkRepository {
                     source = "direct"
                 )
             )
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (context != null) Diagnostics.log(context, "校园网直连第${attempt}次：异常(${e.message?.take(48) ?: e::class.simpleName})")
             Result.Error("请稍后重试")
         }
+    }
+
+    /** IP 只留前两段，足够区分是不是换了网段，又不把完整地址写进诊断。 */
+    private fun maskIp(ip: String): String {
+        val parts = ip.split('.')
+        return if (parts.size == 4) "${parts[0]}.${parts[1]}.*.*" else "***"
     }
 
     /**

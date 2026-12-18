@@ -196,6 +196,10 @@ class NetworkActivity : ComponentActivity() {
                 }
 
                 is NetworkRepository.Result.Error -> {
+                    com.zhchmmx.idutmaterial.data.Diagnostics.log(
+                        this@NetworkActivity,
+                        "网络页：直连失败，转网页兜底"
+                    )
                     NetworkRepository.cached(this@NetworkActivity, campus)?.let {
                         state = NetworkUiState.Content(it, fromCache = true, notice = result.message)
                     }

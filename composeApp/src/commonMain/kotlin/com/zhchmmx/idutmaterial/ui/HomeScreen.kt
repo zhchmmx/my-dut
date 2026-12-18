@@ -354,6 +354,9 @@ fun HomeScreen(
                     networkWebReader = reader
                     reader.start()
                     val status = withTimeoutOrNull(25_000) { deferred.await() }
+                    if (status == null && networkWebReader === reader) {
+                        com.zhchmmx.idutmaterial.data.Diagnostics.log(context, "首页网页兜底：25 秒等待超时")
+                    }
                     if (networkWebReader === reader) {
                         reader.cancel()
                         networkWebReader = null
