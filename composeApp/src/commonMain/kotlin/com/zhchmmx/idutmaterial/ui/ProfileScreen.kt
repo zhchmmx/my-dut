@@ -171,6 +171,7 @@ fun ProfileScreen(
                     SettingsRow(
                         icon = Icons.Outlined.Settings,
                         title = "设置",
+                        subtitle = "管理外观与其他偏好",
                         enabled = true,
                         onClick = {
                             com.zhchmmx.idutmaterial.compat.openSettingsScreen(context)
@@ -182,7 +183,8 @@ fun ProfileScreen(
                     )
                     SettingsRow(
                         icon = Icons.Outlined.Sync,
-                        title = if (loggedIn) "切换账号 / 重新登录" else "账号登录",
+                        title = if (loggedIn) "切换账号" else "账号登录",
+                        subtitle = if (loggedIn) "更换当前登录账号" else "登录后使用完整功能",
                         enabled = true,
                         onClick = onLogin
                     )
@@ -193,6 +195,7 @@ fun ProfileScreen(
                     SettingsRow(
                         icon = Icons.Outlined.Logout,
                         title = "退出登录",
+                        subtitle = "退出当前账号",
                         enabled = loggedIn,
                         onClick = { showLogoutDialog = true }
                     )
@@ -246,6 +249,7 @@ fun ProfileScreen(
                 SettingsRow(
                     icon = Icons.Outlined.SystemUpdate,
                     title = "检查更新",
+                    subtitle = "检测并获取最新版本",
                     enabled = true,
                     onClick = onCheckUpdate
                 )
@@ -277,6 +281,7 @@ fun ProfileScreen(
 private fun SettingsRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
+    subtitle: String,
     enabled: Boolean,
     onClick: () -> Unit
 ) {
@@ -293,12 +298,18 @@ private fun SettingsRow(
             tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
         )
         Spacer(Modifier.width(14.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
-            modifier = Modifier.weight(1f)
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
