@@ -62,7 +62,11 @@ object WhistleAuth {
         val userId: String?,
         val pword: String?,
         /** 登录响应 expires_skey，单位小时。 */
-        val skeyExpiresHours: Int?
+        val skeyExpiresHours: Int?,
+        /** 官方 my_info.id_photo：Base64 的校园卡证件照。 */
+        val avatarPhoto: String? = null,
+        /** 官方 my_info.head：个人头像地址（可能为空或 "NULL"）。 */
+        val avatarUrl: String? = null
     )
 
     class LoginException(message: String) : Exception(message)
@@ -213,7 +217,11 @@ object WhistleAuth {
             pword = data.optString("pword").takeIf { it.isNotBlank() }
                 ?: info.optString("pword").takeIf { it.isNotBlank() },
             skeyExpiresHours = data.optString("expires_skey").trim().toIntOrNull()
-                ?: info.optString("expires_skey").trim().toIntOrNull()
+                ?: info.optString("expires_skey").trim().toIntOrNull(),
+            avatarPhoto = info.optString("id_photo").takeIf { it.isNotBlank() },
+            avatarUrl = info.optString("head").takeIf {
+                it.isNotBlank() && !it.equals("NULL", ignoreCase = true)
+            }
         )
     }
 }

@@ -31,8 +31,8 @@ import com.zhchmmx.idutmaterial.ui.glass.IconButton
 import androidx.compose.material3.MaterialTheme
 import com.zhchmmx.idutmaterial.ui.glass.OutlinedTextField
 import com.zhchmmx.idutmaterial.ui.glass.Scaffold
-import androidx.compose.material3.Text
 import com.zhchmmx.idutmaterial.ui.glass.TextButton
+import androidx.compose.material3.Text
 import com.zhchmmx.idutmaterial.ui.glass.TopAppBar
 import com.zhchmmx.idutmaterial.ui.glass.Surface
 import androidx.compose.runtime.Composable
@@ -62,7 +62,6 @@ import kotlinx.coroutines.withContext
 @Composable
 fun LoginScreen(
     onBack: () -> Unit,
-    onWebLogin: () -> Unit,
     onSuccess: () -> Unit
 ) {
     val context = LocalContext.current
@@ -100,7 +99,9 @@ fun LoginScreen(
                     result.identity,
                     result.userId,
                     result.pword,
-                    result.skeyExpiresHours
+                    result.skeyExpiresHours,
+                    result.avatarPhoto,
+                    result.avatarUrl
                 )
                 password = ""
                 captchaImage = null
@@ -152,7 +153,7 @@ fun LoginScreen(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "登录后可访问课表、成绩和玉兰卡；两种登录方式的能力不同，见下方说明。",
+                text = "登录后可访问课表、成绩和玉兰卡。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -166,25 +167,19 @@ fun LoginScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "两种登录方式，先选适合自己的",
+                        text = "登录前请知悉",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "· 账号密码登录：可以解锁全部功能，但不能与官方 i大工 同时登录。",
+                        text = "· 使用统一身份认证账号和密码登录，可以解锁全部功能。",
                         style = MaterialTheme.typography.bodySmall
                     )
                     Spacer(Modifier.height(5.dp))
                     Text(
-                        text = "· 网页登录：可以与官方 i大工 同时登录，但部分功能（包括校园跑、体质测评等）可能无法使用。",
+                        text = "· 不能与官方 i大工 同时登录，登录后官方客户端会被挤下线。",
                         style = MaterialTheme.typography.bodySmall
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "如果还要继续用官方 i大工，就选网页登录；想用全部功能，就选账号密码登录。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -280,13 +275,6 @@ fun LoginScreen(
                         )
                     }
                 }
-            }
-
-            TextButton(
-                onClick = onWebLogin,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("网页登录（可与官方 i大工共存）")
             }
 
             Spacer(Modifier.height(8.dp))

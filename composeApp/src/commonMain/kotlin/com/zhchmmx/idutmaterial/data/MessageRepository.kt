@@ -300,13 +300,20 @@ object MessageRepository {
         clientId: String,
         trace: StringBuilder? = null
     ): List<String> {
+        // 官方逻辑：本地没有校园卡证件照时才让服务端带回来（is_load_idphoto=1）。
+        val needPhoto = AuthManager.avatarPhoto(context).isNullOrBlank()
         val query = "m=orginfo&a=reSendMsgInfo" +
             "&client_id=" + enc(clientId) +
-            "&is_load_idphoto=1"
+            "&is_load_idphoto=" + if (needPhoto) "1" else "0"
         trace.add(" | reSendMsgInfo(client=${clientId.take(6)}…)")
         val root = requestJson(context, query, skey, trace) ?: return emptyList()
         val data = root.optJSONObject("data") ?: root
         trace.add(" data键=${data.keys().asSequence().take(12).joinToString(",")}")
+        if (needPhoto) {
+            data.optString("id_photo").takeIf { it.length > 100 }?.let {
+                AuthManager.saveAvatarPhoto(context, it)
+            }
+        }
         val ids = mutableListOf<String>()
         for (key in listOf("msg_id", "app_msg_id", "conver_msg_id")) {
             val array = data.optJSONArray(key) ?: continue

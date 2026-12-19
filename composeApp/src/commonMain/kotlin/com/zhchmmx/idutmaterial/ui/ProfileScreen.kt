@@ -1,5 +1,6 @@
 package com.zhchmmx.idutmaterial.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.zhchmmx.idutmaterial.ui.glass.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,9 +44,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import com.zhchmmx.idutmaterial.compat.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.zhchmmx.idutmaterial.compat.Base64
+import com.zhchmmx.idutmaterial.compat.decodeBytes
 import com.zhchmmx.idutmaterial.data.AuthManager
 
 @Composable
@@ -59,6 +64,20 @@ fun ProfileScreen(
 
     val displayName = AuthManager.displayName(context)
     val studentNumber = AuthManager.studentNumber(context)
+    val avatarVersion by AuthManager.AvatarBus.version.collectAsState()
+    val avatarPhoto = remember(loggedIn, avatarVersion) {
+        if (loggedIn) AuthManager.avatarPhoto(context) else null
+    }
+    val avatarBitmap = remember(avatarPhoto) {
+        avatarPhoto?.let { raw ->
+            runCatching {
+                val text = raw.substringAfter("base64,", raw)
+                    .filterNot { it.isWhitespace() }
+                val padded = text + "=".repeat((4 - text.length % 4) % 4)
+                decodeBytes(Base64.decode(padded, Base64.DEFAULT))
+            }.getOrNull()
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -92,12 +111,21 @@ fun ProfileScreen(
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Person,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(30.dp)
-                        )
+                        if (avatarBitmap != null) {
+                            Image(
+                                bitmap = avatarBitmap,
+                                contentDescription = "头像",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Outlined.Person,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
                     }
                     Spacer(Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -110,17 +138,17 @@ fun ProfileScreen(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
-                        Text(
-                            text = when {
-                                loggedIn && !studentNumber.isNullOrBlank() ->
-                                    "$studentNumber · 统一身份认证"
-
-                                loggedIn -> "统一身份认证 · 一次登录全站通行"
-                                else -> "登录后课表、成绩、玉兰卡才会放行"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        val subtitle = when {
+                            loggedIn -> studentNumber.orEmpty()
+                            else -> "登录后课表、成绩、玉兰卡才会放行"
+                        }
+                        if (subtitle.isNotBlank()) {
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                     if (!loggedIn) {
                         Button(onClick = onLogin) {
@@ -143,7 +171,6 @@ fun ProfileScreen(
                     SettingsRow(
                         icon = Icons.Outlined.Settings,
                         title = "设置",
-                        subtitle = "课程与考试提醒、通知、后台同步",
                         enabled = true,
                         onClick = {
                             com.zhchmmx.idutmaterial.compat.openSettingsScreen(context)
@@ -156,7 +183,6 @@ fun ProfileScreen(
                     SettingsRow(
                         icon = Icons.Outlined.Sync,
                         title = if (loggedIn) "切换账号 / 重新登录" else "账号登录",
-                        subtitle = "登录后访问课表、成绩与玉兰卡",
                         enabled = true,
                         onClick = onLogin
                     )
@@ -167,7 +193,6 @@ fun ProfileScreen(
                     SettingsRow(
                         icon = Icons.Outlined.Logout,
                         title = "退出登录",
-                        subtitle = "清除登录令牌、Cookie 与网页数据",
                         enabled = loggedIn,
                         onClick = { showLogoutDialog = true }
                     )
@@ -221,7 +246,6 @@ fun ProfileScreen(
                 SettingsRow(
                     icon = Icons.Outlined.SystemUpdate,
                     title = "检查更新",
-                    subtitle = "自动检查 GitHub Release · 当前 ${com.zhchmmx.idutmaterial.data.AppInfo.VERSION_NAME}",
                     enabled = true,
                     onClick = onCheckUpdate
                 )
@@ -253,7 +277,6 @@ fun ProfileScreen(
 private fun SettingsRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
-    subtitle: String,
     enabled: Boolean,
     onClick: () -> Unit
 ) {
@@ -270,18 +293,12 @@ private fun SettingsRow(
             tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
         )
         Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 

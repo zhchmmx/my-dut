@@ -91,8 +91,8 @@ android {
         minSdk = 26
         targetSdk = 34
         // 工具链升级后的测试版；只有版本号和构建配置变化，业务代码零改动。
-        versionCode = 11003
-        versionName = "1.10.3"
+        versionCode = 11004
+        versionName = "1.10.4"
     }
 
     signingConfigs {

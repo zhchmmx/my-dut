@@ -9,7 +9,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import com.zhchmmx.idutmaterial.data.LoginBus
-import com.zhchmmx.idutmaterial.data.ModuleCatalog
 import com.zhchmmx.idutmaterial.ui.LoginScreen
 import com.zhchmmx.idutmaterial.ui.theme.IdutTheme
 
@@ -26,15 +25,6 @@ class LoginActivity : ComponentActivity() {
                 ) {
                     LoginScreen(
                         onBack = { finish() },
-                        onWebLogin = {
-                            openWeb(
-                                this,
-                                "${ModuleCatalog.SSO_LOGIN}?service=${encode(ModuleCatalog.EHALL)}",
-                                "统一身份认证",
-                                false
-                            )
-                            finish()
-                        },
                         onSuccess = {
                             LoginBus.refresh(this)
                             setResult(RESULT_OK)
@@ -45,7 +35,4 @@ class LoginActivity : ComponentActivity() {
             }
         }
     }
-
-    private fun encode(url: String): String =
-        java.net.URLEncoder.encode(url, "UTF-8")
 }

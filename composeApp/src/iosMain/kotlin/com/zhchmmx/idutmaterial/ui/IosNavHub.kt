@@ -58,7 +58,6 @@ import com.zhchmmx.idutmaterial.compat.refreshIosNotificationStatus
 import com.zhchmmx.idutmaterial.compat.requestNotificationPermission
 import com.zhchmmx.idutmaterial.compat.toast
 import com.zhchmmx.idutmaterial.data.AuthManager
-import com.zhchmmx.idutmaterial.data.ModuleCatalog
 import com.zhchmmx.idutmaterial.data.SportsPlatform
 import com.zhchmmx.idutmaterial.notification.ReminderScheduler
 
@@ -194,13 +193,6 @@ private fun IosRootContent() {
         }
         is IosRoute.Login -> LoginScreen(
             onBack = back,
-            onWebLogin = {
-                IosNavHub.pushWeb(
-                    "${ModuleCatalog.SSO_LOGIN}?service=" +
-                        com.zhchmmx.idutmaterial.compat.URLEncoder.encode(ModuleCatalog.EHALL, "UTF-8"),
-                    "统一身份认证"
-                )
-            },
             onSuccess = { IosNavHub.pop() }
         )
         is IosRoute.AllServices -> AllServicesHost(navigator, back)

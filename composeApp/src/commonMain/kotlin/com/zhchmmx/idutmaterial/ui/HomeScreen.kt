@@ -119,6 +119,7 @@ fun HomeScreen(
     // 「编辑」进入编辑模式：长按可拖动排序、每个图标带删除叉；「完成」退出。
     var editMode by remember { mutableStateOf(false) }
     var showWidgetPicker by remember { mutableStateOf(false) }
+    var showServicePicker by remember { mutableStateOf(false) }
     val updateShortcuts: (List<String>) -> Unit = { ids ->
         shortcutIds = ids
         HomeShortcutStore.save(context, ids)
@@ -563,7 +564,20 @@ fun HomeScreen(
         }
 
         item {
-            SectionTitle(text = "常用服务")
+            SectionTitle(
+                text = "常用服务",
+                trailing = if (editMode) {
+                    {
+                        IconButton(onClick = { showServicePicker = true }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = "添加服务",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                } else null
+            )
         }
 
         if (shortcuts.isEmpty()) {
@@ -632,6 +646,17 @@ fun HomeScreen(
                 }
             },
             onDismiss = { showWidgetPicker = false }
+        )
+    }
+
+    if (showServicePicker) {
+        ServicePickerSheet(
+            modules = allModules,
+            addedIds = shortcutIds.toSet(),
+            onAdd = { id ->
+                if (id !in shortcutIds) updateShortcuts(shortcutIds + id)
+            },
+            onDismiss = { showServicePicker = false }
         )
     }
 }

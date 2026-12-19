@@ -7,6 +7,8 @@ import com.zhchmmx.idutmaterial.compat.getSharedPreferences
 import com.zhchmmx.idutmaterial.compat.PlatformContext as Context
 import com.zhchmmx.idutmaterial.compat.CookieManager
 import com.zhchmmx.idut.json.JSONArray
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * 登录状态与登录态注入。
@@ -20,6 +22,16 @@ import com.zhchmmx.idut.json.JSONArray
  * 这里把同样的登录态落盘、并在每次打开网页前重新注入，避免 WebView 进程重启后丢 Cookie。
  */
 object AuthManager {
+
+    /** 头像照片更新通知，消息轮询拿到证件照后「我的」页立即刷新。 */
+    object AvatarBus {
+        private val _version = MutableStateFlow(0L)
+        val version: StateFlow<Long> = _version
+
+        fun bump() {
+            _version.value = _version.value + 1L
+        }
+    }
 
     private const val PREFS = "idut_auth"
     private const val KEY_LOGGED = "logged_in"
@@ -35,6 +47,8 @@ object AuthManager {
     private const val KEY_SKEY_AT = "skey_saved_at"
     private const val KEY_SKEY_EXPIRES = "skey_expires_hours"
     private const val KEY_SKEY_STATUS = "skey_refresh_status"
+    private const val KEY_AVATAR = "avatar_photo"
+    private const val KEY_AVATAR_URL = "avatar_url"
 
     /**
      * CASTGC 的 Path 通常是 /cas，只查 https://sso.dlut.edu.cn 根路径是拿不到的，
@@ -137,6 +151,20 @@ object AuthManager {
     fun studentNumber(context: Context): String? =
         prefs(context).getString(KEY_STUDENT, null)?.takeIf { it.isNotBlank() }
 
+    /** 官方登录响应 my_info.id_photo（Base64 照片），用于「我的」页真人头像。 */
+    fun avatarPhoto(context: Context): String? =
+        prefs(context).getString(KEY_AVATAR, null)?.takeIf { it.isNotBlank() }
+
+    fun avatarUrl(context: Context): String? =
+        prefs(context).getString(KEY_AVATAR_URL, null)?.takeIf { it.isNotBlank() }
+
+    fun saveAvatarPhoto(context: Context, photo: String?) {
+        if (photo.isNullOrBlank()) return
+        if (prefs(context).getString(KEY_AVATAR, null) == photo) return
+        prefs(context).edit().putString(KEY_AVATAR, photo).apply()
+        AvatarBus.bump()
+    }
+
     /**
      * 官方登录响应顶层的 verify 令牌。玉兰卡等 lightapp 接口用它做免登校验；
      * 网页 CAS 登录没有这个值，原生余额会退回到一卡通页面或网页版。
@@ -171,7 +199,9 @@ object AuthManager {
         identity: String? = null,
         userId: String? = null,
         pword: String? = null,
-        skeyExpiresHours: Int? = null
+        skeyExpiresHours: Int? = null,
+        avatarPhoto: String? = null,
+        avatarUrl: String? = null
     ) {
         prefs(context).edit()
             .putString(KEY_SKEY, skey)
@@ -189,6 +219,8 @@ object AuthManager {
             .putString(KEY_VERIFY, verify)
             .putString(KEY_IDENTITY, identity)
             .putString(KEY_USER_ID, userId)
+            .putString(KEY_AVATAR, avatarPhoto)
+            .putString(KEY_AVATAR_URL, avatarUrl)
             .putBoolean(KEY_LOGGED, true)
             .apply()
         injectSession(context)
@@ -303,6 +335,7 @@ object AuthManager {
 
     fun clear(context: Context, onDone: () -> Unit) {
         prefs(context).edit().clear().apply()
+        AvatarBus.bump()
         val manager = CookieManager.getInstance()
         manager.removeAllCookies {
             manager.flush()
