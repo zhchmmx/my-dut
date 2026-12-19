@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_virtual_card"
+        android:shortcutId="virtual_card"
+        android:shortcutLongLabel="@string/shortcut_virtual_card_long"
+        android:shortcutShortLabel="@string/shortcut_virtual_card_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.zhchmmx.idutmaterial.VirtualCardShortcutActivity"
+            android:targetPackage="com.zhchmmx.idutmaterial" />
+    </shortcut>
+</shortcuts>

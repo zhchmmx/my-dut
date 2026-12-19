@@ -5,4 +5,6 @@
     <string name="logout">退出登录</string>
     <string name="widget_schedule_desc">一周课表（4×4），按星期显示本周课程</string>
     <string name="widget_card_desc">玉兰卡余额（2×2），点击查看流水</string>
+    <string name="shortcut_virtual_card_short">出示虚拟卡</string>
+    <string name="shortcut_virtual_card_long">出示玉兰卡虚拟卡</string>
 </resources>

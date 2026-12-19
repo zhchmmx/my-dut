@@ -393,7 +393,13 @@ fun CardHost(navigator: Navigator, onBack: () -> Unit) {
             )
         },
         onLogin = { navigator.openLogin() },
-        onVirtualCard = { navigator.openNative("virtual_card") }
+        onVirtualCard = {
+            AuthManager.injectSession(context)
+            openWebPage(
+                context, ModuleCatalog.ECARD_HOME, "出示虚拟卡", weishao = true,
+                thenUrl = ModuleCatalog.ECARD_VIRTUAL_CARD, thenMatch = "openVirtualcard"
+            )
+        }
     )
 }
 

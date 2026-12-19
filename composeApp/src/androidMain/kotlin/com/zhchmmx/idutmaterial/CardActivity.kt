@@ -85,8 +85,14 @@ class CardActivity : ComponentActivity() {
                             )
                         },
                         onVirtualCard = {
-                            startActivity(
-                                Intent(this@CardActivity, VirtualCardActivity::class.java)
+                            AuthManager.injectSession(this@CardActivity)
+                            openWeb(
+                                this@CardActivity,
+                                ModuleCatalog.ECARD_HOME,
+                                "出示虚拟卡",
+                                weishao = true,
+                                thenUrl = ModuleCatalog.ECARD_VIRTUAL_CARD,
+                                thenMatch = "openVirtualcard"
                             )
                         }
                     )

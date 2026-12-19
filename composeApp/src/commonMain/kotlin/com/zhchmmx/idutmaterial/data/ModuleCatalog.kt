@@ -88,6 +88,9 @@ object ModuleCatalog {
     const val ECARD_TRANSACTIONS =
         "https://card.m.dlut.edu.cn/selftrade/openQueryCardSelfTrade?displayflag&id&openid"
 
+    const val ECARD_VIRTUAL_CARD =
+        "https://card.m.dlut.edu.cn/virtualcard/openVirtualcard?displayflag&id&openid"
+
     const val ECARD_NETPAY =
         "https://card.m.dlut.edu.cn/netpay/openNetPay?displayflag&id&openid"
 
