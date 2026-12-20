@@ -9,6 +9,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.interop.UIKitView
+import com.zhchmmx.idut.json.JSONObject
+import com.zhchmmx.idutmaterial.compat.platformContext
+import com.zhchmmx.idutmaterial.compat.toast
 import com.zhchmmx.idutmaterial.data.SportsPlatform
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCSignatureOverride
@@ -53,6 +56,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 private const val WEISHAO_SUFFIX = " weishao(3.3.12.75026)"
+private const val WHISTLE_CONTAINER_VERSION = "3.3.12"
 private const val DESKTOP_UA =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
         "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
@@ -75,6 +79,8 @@ class IosWebController {
     private var geoHandler: WKGeoHandler? = null
     private var externalHandler: WKExternalHandler? = null
     private var fetchHandler: WKFetchHandler? = null
+    private var whistleHandler: WKWhistleHandler? = null
+    private var pendingScanCommandId: String? = null
 
     var desktop by mutableStateOf(false)
         private set
@@ -129,6 +135,13 @@ class IosWebController {
         config.allowsInlineMediaPlayback = true
         config.userContentController.addUserScript(
             WKUserScript(
+                source = WHISTLE_BRIDGE_SCRIPT,
+                injectionTime = WKUserScriptInjectionTime.WKUserScriptInjectionTimeAtDocumentStart,
+                forMainFrameOnly = false
+            )
+        )
+        config.userContentController.addUserScript(
+            WKUserScript(
                 source = GEO_SCRIPT,
                 injectionTime = WKUserScriptInjectionTime.WKUserScriptInjectionTimeAtDocumentStart,
                 forMainFrameOnly = false
@@ -159,6 +172,9 @@ class IosWebController {
         val fetch = WKFetchHandler(this)
         fetchHandler = fetch
         config.userContentController.addScriptMessageHandler(fetch, name = "idutFetch")
+        val whistle = WKWhistleHandler(this)
+        whistleHandler = whistle
+        config.userContentController.addScriptMessageHandler(whistle, name = "idutWhistle")
         return config
     }
 
@@ -325,6 +341,7 @@ class IosWebController {
         val value = url.orEmpty()
         if (value.isBlank() || value == "about:blank") return
 
+        markWhistleReady()
         onPageFinished?.invoke(value)
 
         val host = runCatching { NSURL.URLWithString(value)?.host }.getOrNull()
@@ -451,10 +468,140 @@ class IosWebController {
         geoHandler = null
         externalHandler = null
         fetchHandler = null
+        whistleHandler = null
         fetchCallback = null
+        pendingScanCommandId = null
+    }
+
+    internal fun handleWhistleCommand(raw: String) {
+        val json = runCatching { JSONObject(raw) }.getOrNull() ?: return
+        val commandId = json.optString("commandId")
+        val apiName = json.optString("apiName")
+        val paras = json.optString("paras")
+        if (commandId.isBlank() || apiName.isBlank()) return
+        when (apiName) {
+            "scanQRCode" -> launchScan(commandId)
+
+            "getVersion" -> dispatchWhistleSuccess(
+                commandId,
+                JSONObject()
+                    .put("whistle_version", WHISTLE_CONTAINER_VERSION)
+                    .put("version", WHISTLE_CONTAINER_VERSION)
+            )
+
+            "checkJsApi" -> {
+                val params = runCatching { JSONObject(paras) }.getOrNull()
+                val names = mutableListOf<String>()
+                val list = params?.optJSONArray("jsApiList")
+                if (list != null) {
+                    for (i in 0 until list.length()) {
+                        names.add(list.optString(i))
+                    }
+                } else {
+                    params?.optString("jsApiList").orEmpty()
+                        .split(',')
+                        .map { it.trim() }
+                        .filter { it.isNotBlank() }
+                        .forEach { names.add(it) }
+                }
+                val supported = setOf("scanQRCode", "checkJsApi", "getVersion", "notifyUser")
+                val result = JSONObject()
+                names.forEach { name -> result.put(name, name in supported) }
+                dispatchWhistleSuccess(commandId, JSONObject().put("checkResult", result))
+            }
+
+            "notifyUser" -> {
+                val params = runCatching { JSONObject(paras) }.getOrNull()
+                val message = params?.optString("toast").orEmpty()
+                if (message.isNotBlank()) toast(platformContext(), message)
+                dispatchWhistleSuccess(commandId, JSONObject())
+            }
+
+            else -> dispatchWhistleFail(commandId, "当前版本暂不支持这个网页能力")
+        }
+    }
+
+    private fun launchScan(commandId: String) {
+        pendingScanCommandId?.let { old ->
+            dispatchWhistleFail(old, "已有扫码任务")
+        }
+        pendingScanCommandId = commandId
+        IosScanner.scan { value, format ->
+            val id = pendingScanCommandId ?: return@scan
+            pendingScanCommandId = null
+            if (id.isBlank()) return@scan
+            if (value.isNullOrBlank()) {
+                dispatchWhistleCallback(
+                    id,
+                    "__onCommandCancelCallback",
+                    JSONObject().put("errMsg", "scanQRCode:cancel").toString()
+                )
+            } else {
+                val payload = scanResultPayload(value)
+                dispatchWhistleCallback(id, "__onCommandSuccessCallback", payload)
+                webView?.evaluateJavaScript(
+                    "if(window.Whistle&&Whistle.__onScanCallback){" +
+                        "Whistle.__onScanCallback(${jsQuote(payload)});}",
+                    completionHandler = null
+                )
+            }
+        }
+    }
+
+    private fun dispatchWhistleSuccess(commandId: String, payload: JSONObject) {
+        dispatchWhistleCallback(commandId, "__onCommandSuccessCallback", payload.toString())
+    }
+
+    private fun dispatchWhistleFail(commandId: String, message: String) {
+        dispatchWhistleCallback(
+            commandId,
+            "__onCommandFailCallback",
+            JSONObject().put("message", message).toString()
+        )
+    }
+
+    private fun dispatchWhistleCallback(commandId: String, method: String, payload: String) {
+        val script = "if(window.Whistle&&Whistle.$method){" +
+            "Whistle.$method(${jsQuote(commandId)},${jsQuote(payload)});" +
+            "}"
+        webView?.evaluateJavaScript(script, completionHandler = null)
+    }
+
+    private fun markWhistleReady() {
+        webView?.evaluateJavaScript(
+            "if(window.Whistle&&Whistle.__onReady){Whistle.__onReady();}",
+            completionHandler = null
+        )
     }
 
     companion object {
+        private val WHISTLE_BRIDGE_SCRIPT = """
+            (function () {
+              if (location.hostname !== 'card.m.dlut.edu.cn') { return; }
+              if (window.__idutWhistleHooked) { return; }
+              window.__idutWhistleHooked = true;
+              var proxy = {
+                issueCommand: function (commandId, apiName, paras) {
+                  try {
+                    var p = paras;
+                    if (typeof p !== 'string') {
+                      p = JSON.stringify(p == null ? {} : p);
+                    }
+                    window.webkit.messageHandlers.idutWhistle.postMessage(JSON.stringify({
+                      commandId: String(commandId),
+                      apiName: String(apiName),
+                      paras: p
+                    }));
+                  } catch (e) {}
+                },
+                configApp: function (config) { return true; },
+                debugOut: function (message) {}
+              };
+              window.__nativeWhistleProxy = proxy;
+              window.JSNativeProxy = proxy;
+            })();
+        """.trimIndent()
+
         private val GEO_SCRIPT = """
             (function () {
               if (window.__idutGeoHooked) { return; }
@@ -940,6 +1087,43 @@ private class WKWebUIDelegate(
     }
 }
 
+private fun scanResultPayload(contents: String): String {
+    // 与 Android 的官方 ScanQRCodeCommand 保持一致：先转义换行/制表符/反斜杠，
+    // 再整体做一次表单 URL 编码，网页侧按原样解码一次。
+    val escaped = contents
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+        .replace("\t", "\\t")
+        .replace("\\", "%5c")
+    return JSONObject()
+        .put("resultStr", formUrlEncode(escaped))
+        .put("type", "raw")
+        .put("scanType", "qrCode")
+        .put("errMsg", "scanQRCode:ok")
+        .toString()
+}
+
+private fun formUrlEncode(value: String): String {
+    val bytes = value.encodeToByteArray()
+    val hex = "0123456789ABCDEF"
+    val sb = StringBuilder(bytes.size)
+    for (b in bytes) {
+        val code = b.toInt() and 0xFF
+        val ch = code.toChar()
+        when {
+            ch in 'a'..'z' || ch in 'A'..'Z' || ch in '0'..'9' ||
+                ch == '-' || ch == '_' || ch == '.' || ch == '*' -> sb.append(ch)
+            ch == ' ' -> sb.append('+')
+            else -> {
+                sb.append('%')
+                sb.append(hex[code shr 4])
+                sb.append(hex[code and 0x0F])
+            }
+        }
+    }
+    return sb.toString()
+}
+
 /** 把字符串包成 JS 字面量，给 evaluateJavaScript 拼脚本用。 */
 internal fun jsQuote(value: String): String {
     val sb = StringBuilder(value.length + 2)
@@ -956,6 +1140,20 @@ internal fun jsQuote(value: String): String {
     }
     sb.append('"')
     return sb.toString()
+}
+
+private class WKWhistleHandler(
+    private val controller: IosWebController
+) : NSObject(), WKScriptMessageHandlerProtocol {
+
+    override fun userContentController(
+        userContentController: WKUserContentController,
+        didReceiveScriptMessage: WKScriptMessage
+    ) {
+        if (didReceiveScriptMessage.name != "idutWhistle") return
+        val raw = didReceiveScriptMessage.body as? String ?: return
+        controller.handleWhistleCommand(raw)
+    }
 }
 
 private class WKFetchHandler(
