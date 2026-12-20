@@ -36,8 +36,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults as M3ButtonDefaults
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.CardDefaults as M3CardDefaults
 import androidx.compose.material3.Checkbox as M3Checkbox
 import androidx.compose.material3.Icon
@@ -133,7 +131,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.foundation.shape.GenericShape
 import com.zhchmmx.idutmaterial.compat.edgeToEdgeDialogProperties
 
@@ -873,22 +873,29 @@ fun Checkbox(
     val pressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
         targetValue = if (pressed && interactive) 0.88f else 1f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMedium),
         label = "checkboxPress"
     )
-    val checkScale by animateFloatAsState(
-        targetValue = if (checked) 1f else 0.55f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
-        label = "checkboxCheck"
-    )
-    val checkAlpha by animateFloatAsState(
+    val progress by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = tween(120),
-        label = "checkboxCheckAlpha"
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
+        label = "checkboxProgress"
     )
-    val density = LocalDensity.current
+    val clampedProgress = progress.coerceIn(0f, 1f)
     val circleShape = PrismalCapsule()
-    val ringColor = if (checked) gc.onAccent.copy(alpha = 0.38f) else gc.label.copy(alpha = 0.22f)
+    val tint = lerpColor(gc.glassTint, gc.accent, clampedProgress)
+    val tintAlpha = lerp(
+        (gc.glassTintAlpha + 0.12f).coerceAtMost(0.5f),
+        0.80f,
+        clampedProgress
+    )
+    val ringColor = lerpColor(
+        gc.label.copy(alpha = 0.22f),
+        gc.onAccent.copy(alpha = 0.42f),
+        clampedProgress
+    )
+    val markScale = 0.50f + 0.50f * progress
+    val markAlpha = clampedProgress
 
     Box(
         modifier = modifier
@@ -904,50 +911,41 @@ fun Checkbox(
             ),
         contentAlignment = Alignment.Center
     ) {
-        if (LocalGlassFlat.current) {
-            Box(
-                modifier = Modifier
-                    .size(26.dp)
-                    .graphicsLayer {
-                        scaleX = pressScale
-                        scaleY = pressScale
-                    }
-                    .clip(circleShape)
-                    .background(if (checked) gc.accent else gc.glassTint.copy(alpha = 0.48f))
-                    .border(1.dp, ringColor, circleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                CheckboxMark(
-                    color = gc.onAccent,
-                    scale = checkScale,
-                    alpha = checkAlpha
-                )
+        val visualModifier = Modifier
+            .size(26.dp)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
             }
+        val surfaceModifier = if (LocalGlassFlat.current) {
+            visualModifier
+                .clip(circleShape)
+                .background(tint.copy(alpha = tintAlpha))
+                .border(1.dp, ringColor, circleShape)
         } else {
-            PrismalGlassSurface(
-                backdrop = LocalGlassBackdrop.current,
-                modifier = Modifier
-                    .size(26.dp)
-                    .graphicsLayer {
-                        scaleX = pressScale
-                        scaleY = pressScale
-                    }
-                    .border(1.dp, ringColor, circleShape),
-                shape = { circleShape },
-                blurRadius = 8.dp,
-                tint = if (checked) gc.accent else gc.glassTint,
-                tintAlpha = if (checked) 0.78f else (gc.glassTintAlpha + 0.12f).coerceAtMost(0.5f),
-                refractionHeightPx = with(density) { 8.dp.toPx() },
-                refractionAmountPx = with(density) { 14.dp.toPx() }
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    CheckboxMark(
-                        color = gc.onAccent,
-                        scale = checkScale,
-                        alpha = checkAlpha
-                    )
-                }
-            }
+            visualModifier
+                .glassPanel(
+                    shape = circleShape,
+                    blur = 8.dp,
+                    refractionHeight = 8.dp,
+                    refractionAmount = 12.dp,
+                    tint = tint,
+                    tintAlpha = tintAlpha,
+                    saturation = 1.6f,
+                    specular = PrismalSpecular(width = 0.8.dp, alpha = 0.9f),
+                    depthShadow = null
+                )
+                .border(1.dp, ringColor, circleShape)
+        }
+        Box(
+            modifier = surfaceModifier,
+            contentAlignment = Alignment.Center
+        ) {
+            CheckboxMark(
+                color = gc.onAccent,
+                scale = markScale,
+                alpha = markAlpha
+            )
         }
     }
 }
@@ -958,18 +956,32 @@ private fun CheckboxMark(
     scale: Float,
     alpha: Float
 ) {
-    Icon(
-        imageVector = Icons.Outlined.Check,
-        contentDescription = null,
-        tint = color,
+    Canvas(
         modifier = Modifier
-            .size(16.dp)
+            .size(15.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-                this.alpha = alpha
+                this.alpha = alpha.coerceIn(0f, 1f)
             }
-    )
+    ) {
+        val w = size.width
+        val h = size.height
+        val path = Path().apply {
+            moveTo(w * 0.16f, h * 0.52f)
+            lineTo(w * 0.41f, h * 0.75f)
+            lineTo(w * 0.85f, h * 0.27f)
+        }
+        drawPath(
+            path = path,
+            color = color,
+            style = Stroke(
+                width = 2.dp.toPx(),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+        )
+    }
 }
 
 @Composable
