@@ -1,6 +1,7 @@
 import SwiftUI
 import ComposeApp
 import UIKit
+import WidgetKit
 
 @main
 struct iOSApp: App {
@@ -40,7 +41,14 @@ struct iOSApp: App {
         ) { _ in
             CampusRunBackgroundKt.campusRunAppDidEnterBackground()
         }
-        observers = [refresh, stop, active, background]
+        let cardWidget = center.addObserver(
+            forName: Notification.Name("CardBalanceWidgetDidChange"),
+            object: nil,
+            queue: .main
+        ) { _ in
+            WidgetCenter.shared.reloadTimelines(ofKind: "CardBalanceWidget")
+        }
+        observers = [refresh, stop, active, background, cardWidget]
     }
 
     var body: some Scene {

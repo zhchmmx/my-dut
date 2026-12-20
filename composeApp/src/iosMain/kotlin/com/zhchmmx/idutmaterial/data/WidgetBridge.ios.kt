@@ -1,8 +1,40 @@
 package com.zhchmmx.idutmaterial.data
 
 import com.zhchmmx.idutmaterial.compat.PlatformContext as Context
+import platform.Foundation.NSDate
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSUserDefaults
+import platform.Foundation.timeIntervalSince1970
 
 actual object WidgetBridge {
-    actual fun updateCard(context: Context) {}
+    private const val CARD_WIDGET_GROUP = "group.com.zhchmmx.idutmaterial"
+    private const val CARD_WIDGET_BALANCE_KEY = "card_widget_balance"
+    private const val CARD_WIDGET_UPDATED_AT_KEY = "card_widget_updated_at"
+    private const val CARD_WIDGET_CHANGED_NOTIFICATION = "CardBalanceWidgetDidChange"
+
+    actual fun updateCard(context: Context) {
+        runCatching {
+            val defaults = NSUserDefaults(suiteName = CARD_WIDGET_GROUP)
+            val balance = if (AuthManager.isLoggedIn(context)) {
+                CardRepository.cached(context)?.balance?.trim()
+            } else {
+                null
+            }
+            if (balance.isNullOrEmpty()) {
+                defaults?.removeObjectForKey(CARD_WIDGET_BALANCE_KEY)
+                defaults?.removeObjectForKey(CARD_WIDGET_UPDATED_AT_KEY)
+            } else {
+                defaults?.setObject(balance, forKey = CARD_WIDGET_BALANCE_KEY)
+                defaults?.setDouble(NSDate().timeIntervalSince1970, forKey = CARD_WIDGET_UPDATED_AT_KEY)
+            }
+            defaults?.synchronize()
+            NSNotificationCenter.defaultCenter.postNotificationName(
+                CARD_WIDGET_CHANGED_NOTIFICATION,
+                `object` = null,
+                userInfo = null
+            )
+        }
+    }
+
     actual fun updateSchedule(context: Context) {}
 }
