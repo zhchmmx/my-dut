@@ -24,6 +24,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -252,6 +253,8 @@ class SportsWebActivity : ComponentActivity(), Diagnosable {
     }
 
     private lateinit var webView: WebView
+    private var predictiveRoot: View? = null
+    private var backCallback: OnBackPressedCallback? = null
     private lateinit var progressBar: ProgressBar
     private lateinit var statusText: TextView
     private lateinit var toolbar: MaterialToolbar
@@ -411,8 +414,10 @@ class SportsWebActivity : ComponentActivity(), Diagnosable {
             host.syncMenu(toolbar.menu)
             host.attach(container)
             setContentView(container)
+            predictiveRoot = container
         } else {
             setContentView(root)
+            predictiveRoot = root
         }
 
         configureWebView()
@@ -543,9 +548,16 @@ class SportsWebActivity : ComponentActivity(), Diagnosable {
                 authWaits = 0
                 // 不再往页面里注入 XHR/fetch 补丁：请求头里的 token 由
                 // shouldInterceptRequest 原生拿到，改写页面的 XHR 反而会打断登录跳转。
+                view.post { syncBackCallback() }
+            }
+
+            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                super.doUpdateVisitedHistory(view, url, isReload)
+                syncBackCallback()
             }
 
             override fun onPageFinished(view: WebView, url: String) {
+                syncBackCallback()
                 cancelDirectWatchdog()
                 progressBar.visibility = View.GONE
                 CookieManager.getInstance().flush()
@@ -1164,16 +1176,39 @@ class SportsWebActivity : ComponentActivity(), Diagnosable {
     }
 
     private fun setupBackHandling() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+        val callback = object : OnBackPressedCallback(false) {
+            override fun handleOnBackStarted(backEvent: BackEventCompat) {
+                predictiveRoot?.resetPredictiveBack(animated = false)
+            }
+
+            override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+                predictiveRoot?.applyPredictiveBackProgress(backEvent.progress, backEvent.swipeEdge)
+            }
+
+            override fun handleOnBackCancelled() {
+                predictiveRoot?.resetPredictiveBack(animated = true)
+            }
+
             override fun handleOnBackPressed() {
+                predictiveRoot?.resetPredictiveBack(animated = false)
                 if (webView.canGoBack()) {
                     webView.goBack()
+                    syncBackCallback()
                 } else {
                     isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
                 }
             }
-        })
+        }
+        backCallback = callback
+        onBackPressedDispatcher.addCallback(this, callback)
+        syncBackCallback()
+    }
+
+    private fun syncBackCallback() {
+        val callback = backCallback ?: return
+        val canGoBack = ::webView.isInitialized && webView.canGoBack()
+        if (callback.isEnabled != canGoBack) callback.isEnabled = canGoBack
+        if (!canGoBack) predictiveRoot?.resetPredictiveBack(animated = false)
     }
 
     override fun onPause() {

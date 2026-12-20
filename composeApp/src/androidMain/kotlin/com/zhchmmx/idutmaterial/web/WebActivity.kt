@@ -41,6 +41,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
@@ -112,6 +113,8 @@ class WebActivity : ComponentActivity(), Diagnosable {
     }
 
     private lateinit var webView: WebView
+    private var predictiveRoot: View? = null
+    private var backCallback: OnBackPressedCallback? = null
     private lateinit var progressBar: ProgressBar
     private lateinit var toolbar: MaterialToolbar
     private lateinit var errorView: LinearLayout
@@ -286,6 +289,7 @@ class WebActivity : ComponentActivity(), Diagnosable {
             addView(errorView, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
         setContentView(container)
+        predictiveRoot = container
 
         if (AppearanceStore.current(this).uiStyle == UiStyle.LIQUID_GLASS) {
             // 液态玻璃：隐藏原生 Toolbar，网页内容铺满全屏，顶上叠一条悬浮玻璃顶栏。
@@ -462,9 +466,16 @@ class WebActivity : ComponentActivity(), Diagnosable {
                     geoInjectCount = 1
                     view.evaluateJavascript(MapGeoScope.SCRIPT, null)
                 }
+                view.post { syncBackCallback() }
+            }
+
+            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                super.doUpdateVisitedHistory(view, url, isReload)
+                syncBackCallback()
             }
 
             override fun onPageFinished(view: WebView, url: String) {
+                syncBackCallback()
                 progressBar.visibility = View.GONE
                 CookieManager.getInstance().flush()
                 LoginBus.refresh(this@WebActivity)
@@ -1248,16 +1259,39 @@ class WebActivity : ComponentActivity(), Diagnosable {
     }
 
     private fun setupBackHandling() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+        val callback = object : OnBackPressedCallback(false) {
+            override fun handleOnBackStarted(backEvent: BackEventCompat) {
+                predictiveRoot?.resetPredictiveBack(animated = false)
+            }
+
+            override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+                predictiveRoot?.applyPredictiveBackProgress(backEvent.progress, backEvent.swipeEdge)
+            }
+
+            override fun handleOnBackCancelled() {
+                predictiveRoot?.resetPredictiveBack(animated = true)
+            }
+
             override fun handleOnBackPressed() {
+                predictiveRoot?.resetPredictiveBack(animated = false)
                 if (webView.canGoBack()) {
                     webView.goBack()
+                    syncBackCallback()
                 } else {
                     isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
                 }
             }
-        })
+        }
+        backCallback = callback
+        onBackPressedDispatcher.addCallback(this, callback)
+        syncBackCallback()
+    }
+
+    private fun syncBackCallback() {
+        val callback = backCallback ?: return
+        val canGoBack = ::webView.isInitialized && webView.canGoBack()
+        if (callback.isEnabled != canGoBack) callback.isEnabled = canGoBack
+        if (!canGoBack) predictiveRoot?.resetPredictiveBack(animated = false)
     }
 
     override fun onPause() {
