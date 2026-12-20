@@ -24,8 +24,8 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import com.zhchmmx.idutmaterial.ui.glass.Button
 import com.zhchmmx.idutmaterial.ui.glass.Card
 import com.zhchmmx.idutmaterial.ui.glass.CardDefaults
+import com.zhchmmx.idutmaterial.ui.glass.Checkbox
 import com.zhchmmx.idutmaterial.ui.glass.CircularProgressIndicator
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.zhchmmx.idutmaterial.ui.glass.IconButton

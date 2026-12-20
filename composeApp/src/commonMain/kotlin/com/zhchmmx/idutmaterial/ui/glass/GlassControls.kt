@@ -30,12 +30,17 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults as M3ButtonDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.CardDefaults as M3CardDefaults
+import androidx.compose.material3.Checkbox as M3Checkbox
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextFieldDefaults as M3OutlinedTextFieldDefaults
 import androidx.compose.material3.Card as M3Card
 import androidx.compose.material3.AlertDialog as M3AlertDialog
@@ -842,8 +847,130 @@ fun IconButton(
 }
 
 // ---------------------------------------------------------------------------
-// Switch / Slider / FilterChip
+// Checkbox / Switch / Slider / FilterChip
 // ---------------------------------------------------------------------------
+
+@Composable
+fun Checkbox(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    val gc = glassColors()
+    if (gc == null) {
+        M3Checkbox(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = modifier,
+            enabled = enabled
+        )
+        return
+    }
+
+    val interactive = enabled && onCheckedChange != null
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && interactive) 0.88f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+        label = "checkboxPress"
+    )
+    val checkScale by animateFloatAsState(
+        targetValue = if (checked) 1f else 0.55f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+        label = "checkboxCheck"
+    )
+    val checkAlpha by animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = tween(120),
+        label = "checkboxCheckAlpha"
+    )
+    val density = LocalDensity.current
+    val circleShape = PrismalCapsule()
+    val ringColor = if (checked) gc.onAccent.copy(alpha = 0.38f) else gc.label.copy(alpha = 0.22f)
+
+    Box(
+        modifier = modifier
+            .size(44.dp)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+            .toggleable(
+                value = checked,
+                onValueChange = { onCheckedChange?.invoke(it) },
+                enabled = interactive,
+                role = Role.Checkbox,
+                interactionSource = interactionSource,
+                indication = null
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        if (LocalGlassFlat.current) {
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .graphicsLayer {
+                        scaleX = pressScale
+                        scaleY = pressScale
+                    }
+                    .clip(circleShape)
+                    .background(if (checked) gc.accent else gc.glassTint.copy(alpha = 0.48f))
+                    .border(1.dp, ringColor, circleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                CheckboxMark(
+                    color = gc.onAccent,
+                    scale = checkScale,
+                    alpha = checkAlpha
+                )
+            }
+        } else {
+            PrismalGlassSurface(
+                backdrop = LocalGlassBackdrop.current,
+                modifier = Modifier
+                    .size(26.dp)
+                    .graphicsLayer {
+                        scaleX = pressScale
+                        scaleY = pressScale
+                    }
+                    .border(1.dp, ringColor, circleShape),
+                shape = { circleShape },
+                blurRadius = 8.dp,
+                tint = if (checked) gc.accent else gc.glassTint,
+                tintAlpha = if (checked) 0.78f else (gc.glassTintAlpha + 0.12f).coerceAtMost(0.5f),
+                refractionHeightPx = with(density) { 8.dp.toPx() },
+                refractionAmountPx = with(density) { 14.dp.toPx() }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    CheckboxMark(
+                        color = gc.onAccent,
+                        scale = checkScale,
+                        alpha = checkAlpha
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CheckboxMark(
+    color: Color,
+    scale: Float,
+    alpha: Float
+) {
+    Icon(
+        imageVector = Icons.Outlined.Check,
+        contentDescription = null,
+        tint = color,
+        modifier = Modifier
+            .size(16.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                this.alpha = alpha
+            }
+    )
+}
 
 @Composable
 fun Switch(
