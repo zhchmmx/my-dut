@@ -35,7 +35,6 @@ import com.zhchmmx.idutmaterial.data.ScheduleRepository
 import com.zhchmmx.idutmaterial.data.SessionRefresher
 import com.zhchmmx.idutmaterial.data.SportsPlatform
 import com.zhchmmx.idutmaterial.data.VirtualCardRepository
-import com.zhchmmx.idutmaterial.notification.ReminderScheduler
 import com.zhchmmx.idutmaterial.web.AcademicKind
 import com.zhchmmx.idutmaterial.web.AcademicLoadResult
 import com.zhchmmx.idutmaterial.web.AcademicWebReader
@@ -149,7 +148,6 @@ fun ScheduleHost(navigator: Navigator, onBack: () -> Unit) {
         state = when (result) {
             is ScheduleRepository.Result.Ok -> {
                 ScheduleRepository.cache(context, result.schedule)
-                ReminderScheduler.updateSchedule(context, result.schedule)
                 ScheduleUiState.Content(result.schedule)
             }
             is ScheduleRepository.Result.NeedLogin ->
@@ -292,7 +290,6 @@ fun ExamHost(navigator: Navigator, onBack: () -> Unit) {
         state = when (result) {
             is AcademicLoadResult.Exam -> {
                 ExamCache.save(context, result.data)
-                ReminderScheduler.updateExam(context, result.data)
                 ExamUiState.Content(result.data)
             }
             is AcademicLoadResult.NeedLogin ->

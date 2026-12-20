@@ -59,7 +59,6 @@ import com.zhchmmx.idutmaterial.compat.requestNotificationPermission
 import com.zhchmmx.idutmaterial.compat.toast
 import com.zhchmmx.idutmaterial.data.AuthManager
 import com.zhchmmx.idutmaterial.data.SportsPlatform
-import com.zhchmmx.idutmaterial.notification.ReminderScheduler
 
 /** iOS 共享路由栈：Android 用 Activity intent，iOS 在这里压栈/弹栈。 */
 sealed interface IosRoute {
@@ -160,7 +159,6 @@ fun IosRoot() {
     LaunchedEffect(Unit) {
         requestNotificationPermission(context)
         refreshIosNotificationStatus()
-        ReminderScheduler.onAppStart(context)
     }
 
     Box(Modifier.fillMaxSize()) {

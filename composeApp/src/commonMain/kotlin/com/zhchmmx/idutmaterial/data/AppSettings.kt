@@ -23,8 +23,6 @@ object AppSettings {
 
     private const val PREFS = "app_settings"
     private const val KEY_CAMPUS = "campus"
-    private const val KEY_COURSE_REMINDER = "course_reminder"
-    private const val KEY_EXAM_REMINDER = "exam_reminder"
     private const val KEY_MESSAGE_NOTIFY = "message_notify"
     private const val KEY_MESSAGE_BACKGROUND = "message_background"
     private const val KEY_CAMPUS_RUN_MONITORING = "campus_run_monitoring"
@@ -60,20 +58,6 @@ object AppSettings {
         _campusFlow.value = campus
     }
 
-    fun isCourseReminderEnabled(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_COURSE_REMINDER, true)
-
-    fun setCourseReminderEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_COURSE_REMINDER, enabled).apply()
-    }
-
-    fun isExamReminderEnabled(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_EXAM_REMINDER, true)
-
-    fun setExamReminderEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_EXAM_REMINDER, enabled).apply()
-    }
-
     fun isMessageNotifyEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_MESSAGE_NOTIFY, true)
 
@@ -94,9 +78,6 @@ object AppSettings {
     fun setCampusRunMonitoringEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_CAMPUS_RUN_MONITORING, enabled).apply()
     }
-
-    fun anyReminderEnabled(context: Context): Boolean =
-        isCourseReminderEnabled(context) || isExamReminderEnabled(context)
 
     private val _optimizedIconsFlow = MutableStateFlow(true)
     private var optimizedIconsLoaded = false

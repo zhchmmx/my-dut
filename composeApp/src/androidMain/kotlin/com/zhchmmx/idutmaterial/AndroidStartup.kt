@@ -29,17 +29,15 @@ object AndroidStartup {
             runCatching { com.zhchmmx.idutmaterial.data.AuthManager.injectSession(app) }
             LaunchTrace.mark("session-injected")
 
-            // 第二步：通知渠道 / 轮询 / 闹钟调度，继续分帧，避免一帧里堆太多。
+            // 第二步：通知渠道 / 轮询，继续分帧，避免一帧里堆太多。
             main.post {
                 runCatching {
                     com.zhchmmx.idutmaterial.notification.MessageNotifications.ensureChannel(app)
-                    com.zhchmmx.idutmaterial.notification.ReminderNotifications.ensureChannels(app)
                 }
                 LaunchTrace.mark("notifications-ready")
                 main.post {
                     runCatching {
                         com.zhchmmx.idutmaterial.notification.MessagePollingScheduler.schedule(app)
-                        com.zhchmmx.idutmaterial.notification.ReminderScheduler.onAppStart(app)
                     }
                     LaunchTrace.mark("schedulers-ready")
                 }

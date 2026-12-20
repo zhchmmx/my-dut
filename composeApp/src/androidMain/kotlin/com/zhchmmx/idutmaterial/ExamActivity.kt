@@ -217,8 +217,6 @@ class ExamActivity : ComponentActivity() {
                 state = when (result) {
                     is AcademicLoadResult.Exam -> {
                         com.zhchmmx.idutmaterial.data.ExamCache.save(this@ExamActivity, result.data)
-                        com.zhchmmx.idutmaterial.notification.ReminderScheduler
-                            .updateExam(this@ExamActivity, result.data)
                         ExamUiState.Content(result.data)
                     }
                     is AcademicLoadResult.NeedLogin -> {

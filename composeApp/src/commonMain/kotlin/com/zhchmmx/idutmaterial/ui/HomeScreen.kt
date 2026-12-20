@@ -71,7 +71,6 @@ import com.zhchmmx.idutmaterial.data.UpdateBannerState
 import com.zhchmmx.idutmaterial.data.UpdateManager
 import com.zhchmmx.idutmaterial.data.platformSupportsSilentUpdate
 import com.zhchmmx.idutmaterial.notification.ExamTimeParser
-import com.zhchmmx.idutmaterial.notification.ReminderScheduler
 import com.zhchmmx.idutmaterial.web.AcademicKind
 import com.zhchmmx.idutmaterial.web.AcademicLoadResult
 import com.zhchmmx.idutmaterial.web.AcademicWebReader
@@ -216,7 +215,6 @@ fun HomeScreen(
                 schedule = result.schedule
                 scheduleHint = ""
                 ScheduleRepository.cache(context, result.schedule)
-                ReminderScheduler.updateSchedule(context, result.schedule)
             }
             is ScheduleRepository.Result.NeedLogin -> {
                 if (cachedSchedule != null) {
@@ -422,7 +420,6 @@ fun HomeScreen(
         if (data != null) {
             examData = data
             com.zhchmmx.idutmaterial.data.ExamCache.save(context, data)
-            ReminderScheduler.updateExam(context, data)
         }
     }
 

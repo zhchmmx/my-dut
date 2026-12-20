@@ -25,6 +25,7 @@ import com.zhchmmx.idutmaterial.ui.glass.Button
 import com.zhchmmx.idutmaterial.ui.glass.Card
 import com.zhchmmx.idutmaterial.ui.glass.CardDefaults
 import com.zhchmmx.idutmaterial.ui.glass.CircularProgressIndicator
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.zhchmmx.idutmaterial.ui.glass.IconButton
@@ -42,10 +43,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import com.zhchmmx.idutmaterial.compat.LocalContext
+import com.zhchmmx.idutmaterial.compat.openWebPage
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -57,6 +66,9 @@ import com.zhchmmx.idutmaterial.data.WhistleAuth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private const val AGREEMENT_URL = "https://its.dlut.edu.cn/upload/app/agreements/index.html"
+private const val PRIVACY_URL = "https://its.dlut.edu.cn/upload/app/privacy/index.html"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,12 +83,17 @@ fun LoginScreen(
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
+    var agreed by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var captchaImage by remember { mutableStateOf<String?>(null) }
     var captchaStudent by remember { mutableStateOf("") }
     var captchaError by remember { mutableStateOf<String?>(null) }
 
     fun submitLogin(code: String = "") {
+        if (!agreed) {
+            error = "请先阅读并同意《服务协议》和《隐私政策》"
+            return
+        }
         val student = studentNumber.trim()
         if (student.isBlank() || password.isBlank()) {
             error = "请输入学号和密码"
@@ -218,6 +235,56 @@ fun LoginScreen(
                 },
                 modifier = Modifier.fillMaxWidth()
             )
+
+            val linkColor = MaterialTheme.colorScheme.primary
+            val linkStyles = remember(linkColor) {
+                TextLinkStyles(
+                    style = SpanStyle(
+                        color = linkColor,
+                        textDecoration = TextDecoration.Underline
+                    )
+                )
+            }
+            val agreementText = remember(linkStyles) {
+                buildAnnotatedString {
+                    append("我已阅读并同意")
+                    val agreementStart = length
+                    append("《服务协议》")
+                    addLink(
+                        LinkAnnotation.Url(AGREEMENT_URL, linkStyles) {
+                            openWebPage(context, AGREEMENT_URL, "服务协议")
+                        },
+                        agreementStart,
+                        length
+                    )
+                    append("和")
+                    val privacyStart = length
+                    append("《隐私政策》")
+                    addLink(
+                        LinkAnnotation.Url(PRIVACY_URL, linkStyles) {
+                            openWebPage(context, PRIVACY_URL, "隐私政策")
+                        },
+                        privacyStart,
+                        length
+                    )
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Checkbox(
+                    checked = agreed,
+                    onCheckedChange = { agreed = it }
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = agreementText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+            }
 
             error?.let { message ->
                 Text(

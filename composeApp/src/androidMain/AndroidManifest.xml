@@ -161,19 +161,6 @@
             android:exported="false" />
 
         <receiver
-            android:name=".notification.ReminderReceiver"
-            android:exported="false" />
-
-        <receiver
-            android:name=".notification.ReminderBootReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
-
-        <receiver
             android:name=".notification.MessageBootReceiver"
             android:exported="true">
             <intent-filter>

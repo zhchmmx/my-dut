@@ -2,6 +2,7 @@ package com.zhchmmx.idutmaterial.data
 
 import com.zhchmmx.idut.json.JSONArray
 import com.zhchmmx.idut.json.JSONObject
+import com.zhchmmx.idutmaterial.ui.HtmlCompat
 
 /** 学校下发的结构化正文里的一块内容。 */
 data class MessageBlock(
@@ -9,6 +10,12 @@ data class MessageBlock(
     val description: String = "",
     val picUrl: String = "",
     val url: String = ""
+)
+
+/** 通知栏展示用的标题与正文，复用消息列表同一套 JSON 解码与 HTML 转纯文本逻辑。 */
+data class MessageNoticeText(
+    val title: String,
+    val body: String
 )
 
 /**
@@ -68,4 +75,41 @@ object MessageContent {
     private fun MessageBlock.hasAnything(): Boolean =
         title.isNotBlank() || description.isNotBlank() ||
             picUrl.isNotBlank() || url.isNotBlank()
+}
+
+fun messageNotificationText(message: CampusMessage): MessageNoticeText {
+    val blocks = MessageContent.parse(message.content)
+    var body = when {
+        blocks.isNotEmpty() -> blocks.firstOrNull { it.description.isNotBlank() }?.description.orEmpty()
+        else -> message.content
+    }
+    body = plainNotificationText(body)
+    if (body.isBlank() && blocks.isNotEmpty()) body = "点击查看通知详情"
+    if (body.startsWith("{") || body.startsWith("[")) {
+        val nested = MessageContent.parse(body).firstOrNull()
+        body = plainNotificationText(nested?.description.orEmpty().ifBlank { nested?.title.orEmpty() })
+            .ifBlank { "点击查看通知详情" }
+    }
+    if (body.isBlank()) body = "你有一条新的校园消息"
+
+    val titleBlocks = MessageContent.parse(message.title)
+    val rawTitle = if (titleBlocks.isNotEmpty()) {
+        titleBlocks.firstOrNull { it.title.isNotBlank() }?.title.orEmpty()
+    } else {
+        message.title
+    }
+    val title = plainNotificationText(rawTitle)
+        .let { if (it.startsWith("{") || it.startsWith("[")) "" else it }
+        .ifBlank { "新消息" }
+        .take(80)
+    return MessageNoticeText(title = title, body = body.take(500))
+}
+
+private fun plainNotificationText(raw: String): String {
+    if (raw.isBlank()) return ""
+    return runCatching { HtmlCompat.toPlainText(raw) }
+        .getOrDefault(raw)
+        .replace("\u00A0", " ")
+        .replace(Regex("\\s+"), " ")
+        .trim()
 }

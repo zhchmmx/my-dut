@@ -9,6 +9,7 @@ import androidx.core.app.NotificationCompat
 import com.zhchmmx.idutmaterial.MainActivity
 import com.zhchmmx.idutmaterial.R
 import com.zhchmmx.idutmaterial.data.CampusMessage
+import com.zhchmmx.idutmaterial.data.messageNotificationText
 
 actual object MessageNotifications {
 
@@ -17,6 +18,9 @@ actual object MessageNotifications {
 
     actual fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
+        // 旧版本遗留的课程/考试提醒渠道，升级后一并移除。
+        manager.deleteNotificationChannel("course_reminder_v1")
+        manager.deleteNotificationChannel("exam_reminder_v1")
         if (manager.getNotificationChannel(CHANNEL_ID) != null) return
         val channel = NotificationChannel(
             CHANNEL_ID,
@@ -42,14 +46,11 @@ actual object MessageNotifications {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val body = message.content
-            .replace(Regex("<[^>]*>"), " ")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-            .ifBlank { "你有一条新的校园消息" }
+        val notice = messageNotificationText(message)
+        val body = notice.body
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_message)
-            .setContentTitle(message.title)
+            .setContentTitle(notice.title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)

@@ -211,8 +211,6 @@ class ScheduleActivity : ComponentActivity() {
             state = when (result) {
                 is ScheduleRepository.Result.Ok -> {
                     ScheduleRepository.cache(this@ScheduleActivity, result.schedule)
-                    com.zhchmmx.idutmaterial.notification.ReminderScheduler
-                        .updateSchedule(this@ScheduleActivity, result.schedule)
                     ScheduleUiState.Content(result.schedule)
                 }
 

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CleaningServices
@@ -64,7 +63,6 @@ import com.zhchmmx.idutmaterial.data.NetworkRepository
 import com.zhchmmx.idutmaterial.data.ThanksEntry
 import com.zhchmmx.idutmaterial.data.ThanksRepository
 import com.zhchmmx.idutmaterial.data.ThanksResult
-import com.zhchmmx.idutmaterial.notification.ReminderScheduler
 import com.zhchmmx.idutmaterial.compat.openExternal
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -72,8 +70,6 @@ import com.zhchmmx.idutmaterial.compat.openExternal
 fun SettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val campus by remember(context) { AppSettings.campusFlow(context) }.collectAsState()
-    var courseReminder by remember { mutableStateOf(AppSettings.isCourseReminderEnabled(context)) }
-    var examReminder by remember { mutableStateOf(AppSettings.isExamReminderEnabled(context)) }
     var messageNotify by remember { mutableStateOf(AppSettings.isMessageNotifyEnabled(context)) }
     var messageBackground by remember { mutableStateOf(AppSettings.isMessageBackgroundEnabled(context)) }
     var campusRun by remember { mutableStateOf(AppSettings.isCampusRunMonitoringEnabled(context)) }
@@ -82,9 +78,6 @@ fun SettingsScreen(onBack: () -> Unit) {
     var thanksReload by remember { mutableStateOf(0) }
     val notificationsAllowed = remember(context) {
         hasNotificationPermission(context)
-    }
-    val exactAlarmsAllowed = remember(context) {
-        com.zhchmmx.idutmaterial.compat.canScheduleExactAlarms(context)
     }
 
     // 名单来自仓库里的 thanks.json，进设置页就拉一次；点重试会再拉。
@@ -182,60 +175,10 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
 
             item {
-                Text(
-                    "提醒",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            item {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column {
-                        ToggleRow(
-                            icon = Icons.Outlined.Alarm,
-                            title = "课程提醒",
-                            subtitle = "上课前 15 分钟发系统通知",
-                            checked = courseReminder,
-                            onCheckedChange = { enabled ->
-                                courseReminder = enabled
-                                AppSettings.setCourseReminderEnabled(context, enabled)
-                                ReminderScheduler.onSettingsChanged(context)
-                            }
-                        )
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                        )
-                        ToggleRow(
-                            icon = Icons.Outlined.WarningAmber,
-                            title = "考试提醒",
-                            subtitle = "考试前 15 分钟发系统通知",
-                            checked = examReminder,
-                            onCheckedChange = { enabled ->
-                                examReminder = enabled
-                                AppSettings.setExamReminderEnabled(context, enabled)
-                                ReminderScheduler.onSettingsChanged(context)
-                            }
-                        )
-                    }
-                }
-            }
-            item {
                 PermissionCard(
                     notificationsAllowed = notificationsAllowed,
-                    exactAlarmsAllowed = exactAlarmsAllowed,
                     onOpenNotificationSettings = {
                         openNotificationSettings(context)
-                    },
-                    onOpenExactAlarmSettings = {
-                        openExactAlarmSettings(context)
                     }
                 )
             }
@@ -550,14 +493,12 @@ private fun ActionRow(
 @Composable
 private fun PermissionCard(
     notificationsAllowed: Boolean,
-    exactAlarmsAllowed: Boolean,
-    onOpenNotificationSettings: () -> Unit,
-    onOpenExactAlarmSettings: () -> Unit
+    onOpenNotificationSettings: () -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (notificationsAllowed && exactAlarmsAllowed) {
+            containerColor = if (notificationsAllowed) {
                 MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
             } else {
                 MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
@@ -582,8 +523,8 @@ private fun PermissionCard(
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                if (notificationsAllowed) "已开启，新消息和提醒可以发到通知栏。"
-                else "未开启，提醒和消息只能进到 App 内。",
+                if (notificationsAllowed) "已开启，新消息可以发到通知栏。"
+                else "未开启，消息只能进到 App 内。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -592,11 +533,6 @@ private fun PermissionCard(
                 if (!notificationsAllowed) {
                     OutlinedButton(onClick = onOpenNotificationSettings) {
                         Text("开启通知")
-                    }
-                }
-                if (!exactAlarmsAllowed) {
-                    OutlinedButton(onClick = onOpenExactAlarmSettings) {
-                        Text("允许精确提醒")
                     }
                 }
             }
@@ -609,8 +545,4 @@ private fun hasNotificationPermission(context: Context): Boolean =
 
 private fun openNotificationSettings(context: Context) {
     com.zhchmmx.idutmaterial.compat.openAppNotificationSettings(context)
-}
-
-private fun openExactAlarmSettings(context: Context) {
-    com.zhchmmx.idutmaterial.compat.openExactAlarmSettings(context)
 }
