@@ -63,10 +63,12 @@ import com.zhchmmx.idutmaterial.data.AuthManager
 import com.zhchmmx.idutmaterial.data.Diagnosable
 import com.zhchmmx.idutmaterial.data.Diagnostics
 import com.zhchmmx.idutmaterial.data.SessionRefresher
+import com.zhchmmx.idutmaterial.data.WebDiagnostics
 import com.zhchmmx.idutmaterial.data.SportsPlatform
 import com.zhchmmx.idutmaterial.data.LoginBus
 import com.zhchmmx.idutmaterial.data.WhistleHttp
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.net.URLEncoder
 
 class WebActivity : ComponentActivity(), Diagnosable {
@@ -74,6 +76,10 @@ class WebActivity : ComponentActivity(), Diagnosable {
     private var diagLastError = "无"
     private var diagExternal = "无"
     private var diagLoads = 0
+    private var diagStorage = "页面加载中，存储信息将在加载完成后采集"
+    private var diagJsSeq = 0
+    private val diagCallbacks = mutableListOf<() -> Unit>()
+    private val diagOwner = "web:${System.identityHashCode(this)}"
 
     companion object {
         const val EXTRA_URL = "extra_url"
@@ -267,6 +273,9 @@ class WebActivity : ComponentActivity(), Diagnosable {
 
         webView = WebView(this).apply {
             setBackgroundColor(surface)
+        }
+        WebDiagnostics.setRefresher(diagOwner) { onReady ->
+            if (::webView.isInitialized) refreshWebDiagnostics(webView, onReady) else onReady()
         }
 
         root.addView(
@@ -462,6 +471,10 @@ class WebActivity : ComponentActivity(), Diagnosable {
                     diagLoads += 1
                     hideError()
                 }
+                if (url != null && url != "about:blank") {
+                    diagStorage = "页面加载中，存储信息将在加载完成后采集"
+                    publishWebDiagnostics(view)
+                }
                 if (MapGeoScope.appliesTo(url)) {
                     geoInjectCount = 1
                     view.evaluateJavascript(MapGeoScope.SCRIPT, null)
@@ -472,6 +485,9 @@ class WebActivity : ComponentActivity(), Diagnosable {
             override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
                 super.doUpdateVisitedHistory(view, url, isReload)
                 syncBackCallback()
+                if (!url.isNullOrBlank() && url != "about:blank") {
+                    view.post { if (view.url == url) refreshWebDiagnostics(view) }
+                }
             }
 
             override fun onPageFinished(view: WebView, url: String) {
@@ -500,6 +516,7 @@ class WebActivity : ComponentActivity(), Diagnosable {
                     pendingWebVpnUrl = null
                     view.loadUrl(pending)
                 }
+                refreshWebDiagnostics(view)
                 maybeJumpToCardTarget(view, url)
             }
 
@@ -510,6 +527,8 @@ class WebActivity : ComponentActivity(), Diagnosable {
             ) {
                 if (!request.isForMainFrame) return
                 diagLastError = "网络错误 ${error.errorCode} ${Diagnostics.safeUrl(request.url.toString())}"
+                diagStorage = "页面加载失败，未能读取存储"
+                publishWebDiagnostics(view)
                 Diagnostics.log(this@WebActivity, "网页打不开 ${error.errorCode} ${request.url.host}")
                 showError("网页打不开，请检查网络后重试。")
             }
@@ -522,6 +541,8 @@ class WebActivity : ComponentActivity(), Diagnosable {
                 if (!request.isForMainFrame) return
                 val code = response.statusCode
                 diagLastError = "HTTP $code ${Diagnostics.safeUrl(request.url.toString())}"
+                diagStorage = "页面返回 HTTP $code，未能读取存储"
+                publishWebDiagnostics(view)
                 Diagnostics.log(this@WebActivity, "HTTP $code ${request.url.host}${request.url.path}")
                 if (code == 404 && request.url.host?.contains("jxgl") == true && !jxglFallbackDone) {
                     // 教务系统的深链接版本可能变化，404 时退回系统首页，避免白屏
@@ -1082,6 +1103,60 @@ class WebActivity : ComponentActivity(), Diagnosable {
         append("模式：${if (weishaoMode) "weishao" else "普通"}${if (desktopMode) " 桌面UA" else ""}")
     }
 
+    private fun refreshWebDiagnostics(view: WebView, onReady: (() -> Unit)? = null) {
+        if (!Diagnostics.enabled(this)) {
+            onReady?.invoke()
+            return
+        }
+        diagStorage = "正在读取 localStorage / sessionStorage / document.cookie…"
+        publishWebDiagnostics(view)
+        if (onReady != null) diagCallbacks += onReady
+        val seq = ++diagJsSeq
+        view.evaluateJavascript(WebDiagnostics.PAGE_STORAGE_SCRIPT) { encoded ->
+            if (seq != diagJsSeq) return@evaluateJavascript
+            val text = try {
+                if (encoded.isNullOrBlank() || encoded == "null") null
+                else (JSONTokener(encoded).nextValue() as? String)
+            } catch (_: Exception) {
+                null
+            }
+            diagStorage = text?.takeIf { it.isNotBlank() }
+                ?: "读取失败（页面可能禁止脚本访问）"
+            publishWebDiagnostics(view)
+            val callbacks = diagCallbacks.toList()
+            diagCallbacks.clear()
+            callbacks.forEach { it() }
+        }
+    }
+
+    private fun publishWebDiagnostics(view: WebView? = if (::webView.isInitialized) webView else null) {
+        if (!Diagnostics.enabled(this)) return
+        val target = view ?: return
+        val url = target.url ?: intent.getStringExtra(EXTRA_URL)
+        val settings = target.settings
+        val flags = buildString {
+            append("JS=").append(if (settings.javaScriptEnabled) "开" else "关")
+            append("，DOM存储=").append(if (settings.domStorageEnabled) "开" else "关")
+            append("，Cookie=").append(if (CookieManager.getInstance().acceptCookie()) "允许" else "禁止")
+            append("，第三方Cookie=").append(
+                if (CookieManager.getInstance().acceptThirdPartyCookies(target)) "允许" else "禁止"
+            )
+        }
+        val cookie = url?.takeIf { it.startsWith("http") }?.let {
+            CookieManager.getInstance().getCookie(it)
+        }
+        val block = WebDiagnostics.buildBlock(
+            url = url,
+            title = target.title ?: toolbar.title?.toString(),
+            referrer = null,
+            userAgent = settings.userAgentString,
+            cookieHeader = cookie,
+            settings = flags,
+            storage = diagStorage
+        )
+        WebDiagnostics.publish(diagOwner, block)
+    }
+
     private fun openExternally(uri: Uri) {
         diagExternal = "${uri.scheme}://${uri.host}"
         Diagnostics.log(this, "外跳 $diagExternal")
@@ -1307,6 +1382,8 @@ class WebActivity : ComponentActivity(), Diagnosable {
     }
 
     override fun onDestroy() {
+        diagCallbacks.clear()
+        WebDiagnostics.clear(diagOwner)
         popupDialog?.dismiss()
         try {
             webView.stopLoading()

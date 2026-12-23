@@ -12,7 +12,9 @@ import androidx.compose.ui.interop.UIKitView
 import com.zhchmmx.idut.json.JSONObject
 import com.zhchmmx.idutmaterial.compat.platformContext
 import com.zhchmmx.idutmaterial.compat.toast
+import com.zhchmmx.idutmaterial.data.Diagnostics
 import com.zhchmmx.idutmaterial.data.SportsPlatform
+import com.zhchmmx.idutmaterial.data.WebDiagnostics
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.cinterop.useContents
@@ -81,6 +83,9 @@ class IosWebController {
     private var fetchHandler: WKFetchHandler? = null
     private var whistleHandler: WKWhistleHandler? = null
     private var pendingScanCommandId: String? = null
+    private var diagStorage = "页面加载中，存储信息将在加载完成后采集"
+    private var diagReleased = false
+    private val diagOwner = "iosweb:${this.hashCode()}"
 
     var desktop by mutableStateOf(false)
         private set
@@ -180,6 +185,9 @@ class IosWebController {
 
     internal fun attach(view: WKWebView) {
         webView = view
+        WebDiagnostics.setRefresher(diagOwner) { onReady ->
+            refreshWebDiagnostics(currentUrl, onReady)
+        }
         val nav = WKWebNavigationDelegate(this)
         navigationDelegate = nav
         view.navigationDelegate = nav
@@ -331,6 +339,8 @@ class IosWebController {
         progress = 0.05f
         currentUrl = url
         errorText = null
+        diagStorage = "页面加载中，存储信息将在加载完成后采集"
+        publishWebDiagnostics()
     }
 
     internal fun pageFinished(url: String?) {
@@ -343,6 +353,7 @@ class IosWebController {
 
         markWhistleReady()
         onPageFinished?.invoke(value)
+        refreshWebDiagnostics(value)
 
         val host = runCatching { NSURL.URLWithString(value)?.host }.getOrNull()
         if (thenUrl != null && !thenNavigated && host == "card.m.dlut.edu.cn" &&
@@ -355,6 +366,8 @@ class IosWebController {
 
     internal fun pageFailed(message: String) {
         loading = false
+        diagStorage = "页面加载失败，未能读取存储：$message"
+        publishWebDiagnostics()
         finishWithError(message)
     }
 
@@ -457,7 +470,47 @@ class IosWebController {
         load(SportsPlatform.wrap(url))
     }
 
+    private fun refreshWebDiagnostics(url: String? = currentUrl, onReady: (() -> Unit)? = null) {
+        if (diagReleased || !Diagnostics.enabled(platformContext())) {
+            onReady?.invoke()
+            return
+        }
+        diagStorage = "正在读取 localStorage / sessionStorage / document.cookie…"
+        publishWebDiagnostics(url)
+        val view = webView
+        if (view == null) {
+            onReady?.invoke()
+            return
+        }
+        view.evaluateJavaScript(WebDiagnostics.PAGE_STORAGE_SCRIPT) { result, _ ->
+            if (!diagReleased) {
+                val text = result as? String
+                diagStorage = text?.takeIf { it.isNotBlank() }
+                    ?: "读取失败（页面可能禁止脚本访问）"
+                publishWebDiagnostics(url)
+            }
+            onReady?.invoke()
+        }
+    }
+
+    private fun publishWebDiagnostics(url: String? = currentUrl) {
+        if (diagReleased || !Diagnostics.enabled(platformContext())) return
+        val view = webView
+        val block = WebDiagnostics.buildBlock(
+            url = url,
+            title = view?.title,
+            referrer = null,
+            userAgent = view?.customUserAgent ?: "WKWebView 默认",
+            cookieHeader = null,
+            settings = "JS=开，DOM存储=开，Cookie=由 WebKit 管理",
+            storage = diagStorage
+        )
+        WebDiagnostics.publish(diagOwner, block)
+    }
+
     internal fun release() {
+        diagReleased = true
+        WebDiagnostics.clear(diagOwner)
         pageTimer?.invalidate()
         pageTimer = null
         webView?.stopLoading()

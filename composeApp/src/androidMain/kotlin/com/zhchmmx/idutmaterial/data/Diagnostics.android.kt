@@ -36,10 +36,12 @@ private const val TAG_VIEW = "idut_diag_button"
             elevation = 8 * density
             alpha = 1f
             setOnClickListener {
-                val text = Diagnostics.snapshot(activity, activity)
-                activity.getSystemService(ClipboardManager::class.java)
-                    .setPrimaryClip(ClipData.newPlainText("My大工诊断", text))
-                Toast.makeText(activity, "诊断信息已复制", Toast.LENGTH_SHORT).show()
+                WebDiagnostics.refreshThen {
+                    val text = Diagnostics.snapshot(activity, activity)
+                    activity.getSystemService(ClipboardManager::class.java)
+                        .setPrimaryClip(ClipData.newPlainText("My大工诊断", text))
+                    Toast.makeText(activity, "诊断信息已复制", Toast.LENGTH_SHORT).show()
+                }
             }
         }
         val lp = FrameLayout.LayoutParams(

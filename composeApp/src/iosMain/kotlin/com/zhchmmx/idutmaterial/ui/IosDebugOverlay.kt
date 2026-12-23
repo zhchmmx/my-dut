@@ -17,6 +17,7 @@ import com.zhchmmx.idutmaterial.compat.WebHost
 import com.zhchmmx.idutmaterial.compat.clipboardSet
 import com.zhchmmx.idutmaterial.compat.toast
 import com.zhchmmx.idutmaterial.data.Diagnostics
+import com.zhchmmx.idutmaterial.data.WebDiagnostics
 
 /**
  * iOS 的 Compose 根层调试入口。
@@ -38,9 +39,11 @@ fun BoxScope.IosDebugButton() {
         containerColor = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         onClick = {
-            val text = Diagnostics.snapshot(context, WebHost.INSTANCE)
-            clipboardSet(context, "My大工诊断", text)
-            toast(context, "诊断信息已复制")
+            WebDiagnostics.refreshThen {
+                val text = Diagnostics.snapshot(context, WebHost.INSTANCE)
+                clipboardSet(context, "My大工诊断", text)
+                toast(context, "诊断信息已复制")
+            }
         }
     )
 }

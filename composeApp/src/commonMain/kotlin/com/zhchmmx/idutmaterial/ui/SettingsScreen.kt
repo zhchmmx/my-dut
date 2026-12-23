@@ -2,8 +2,14 @@ package com.zhchmmx.idutmaterial.ui
 
 import com.zhchmmx.idutmaterial.compat.PlatformContext as Context
 import com.zhchmmx.idutmaterial.compat.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
@@ -25,6 +32,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Message
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -38,6 +46,7 @@ import androidx.compose.material3.Icon
 import com.zhchmmx.idutmaterial.ui.glass.IconButton
 import androidx.compose.material3.MaterialTheme
 import com.zhchmmx.idutmaterial.ui.glass.OutlinedButton
+import com.zhchmmx.idutmaterial.ui.glass.OutlinedTextField
 import com.zhchmmx.idutmaterial.ui.glass.Scaffold
 import com.zhchmmx.idutmaterial.ui.glass.Switch
 import androidx.compose.material3.Text
@@ -52,9 +61,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import com.zhchmmx.idutmaterial.compat.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.zhchmmx.idutmaterial.data.AppIconChoice
+import com.zhchmmx.idutmaterial.data.AppIconColor
+import com.zhchmmx.idutmaterial.data.AppIconService
+import com.zhchmmx.idutmaterial.data.AppIconStyle
 import com.zhchmmx.idutmaterial.data.AppSettings
 import com.zhchmmx.idutmaterial.data.Campus
 import com.zhchmmx.idutmaterial.data.Diagnostics
@@ -64,6 +80,8 @@ import com.zhchmmx.idutmaterial.data.ThanksEntry
 import com.zhchmmx.idutmaterial.data.ThanksRepository
 import com.zhchmmx.idutmaterial.data.ThanksResult
 import com.zhchmmx.idutmaterial.compat.openExternal
+import com.zhchmmx.idutmaterial.compat.openWebPage
+import com.zhchmmx.idutmaterial.compat.toast
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,6 +92,8 @@ fun SettingsScreen(onBack: () -> Unit) {
     var messageBackground by remember { mutableStateOf(AppSettings.isMessageBackgroundEnabled(context)) }
     var campusRun by remember { mutableStateOf(AppSettings.isCampusRunMonitoringEnabled(context)) }
     var debugMode by remember { mutableStateOf(Diagnostics.enabled(context)) }
+    var debugUrl by remember { mutableStateOf("") }
+    var iconChoice by remember { mutableStateOf(AppIconService.current(context)) }
     var thanks by remember { mutableStateOf<ThanksResult?>(null) }
     var thanksReload by remember { mutableStateOf(0) }
     val notificationsAllowed = remember(context) {
@@ -116,6 +136,29 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
             item {
                 AppearanceSettings(context)
+            }
+
+            item {
+                Text(
+                    "应用图标",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            item {
+                AppIconSettingsCard(iconChoice) { target ->
+                    if (target != iconChoice) {
+                        AppIconService.apply(context, target) { ok ->
+                            if (ok) {
+                                iconChoice = target
+                                toast(context, "应用图标已切换")
+                            } else {
+                                toast(context, "切换应用图标失败")
+                            }
+                        }
+                    }
+                }
             }
 
             item {
@@ -324,16 +367,64 @@ fun SettingsScreen(onBack: () -> Unit) {
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    ToggleRow(
-                        icon = Icons.Outlined.BugReport,
-                        title = "调试模式",
-                        subtitle = "打开后每个页面右下角出现「复制诊断」按钮，重新进入页面生效",
-                        checked = debugMode,
-                        onCheckedChange = { enabled ->
-                            debugMode = enabled
-                            Diagnostics.setEnabled(context, enabled)
+                    Column {
+                        ToggleRow(
+                            icon = Icons.Outlined.BugReport,
+                            title = "调试模式",
+                            subtitle = "开启后显示复制诊断按钮，并可输入任意链接在应用内打开",
+                            checked = debugMode,
+                            onCheckedChange = { enabled ->
+                                debugMode = enabled
+                                Diagnostics.setEnabled(context, enabled)
+                            }
+                        )
+                        if (debugMode) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = debugUrl,
+                                    onValueChange = { debugUrl = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(16.dp),
+                                    placeholder = { Text("输入 http:// 或 https:// 链接") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        val raw = debugUrl.trim()
+                                        if (raw.isBlank()) {
+                                            toast(context, "请先输入链接")
+                                        } else {
+                                            val target = when {
+                                                raw.startsWith("http://", ignoreCase = true) ||
+                                                    raw.startsWith("https://", ignoreCase = true) -> raw
+                                                raw.contains("://") -> {
+                                                    toast(context, "只支持 http:// 或 https:// 链接")
+                                                    null
+                                                }
+                                                else -> "https://$raw"
+                                            }
+                                            if (target != null) {
+                                                openWebPage(context, target, "调试网页")
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("打开")
+                                }
+                            }
                         }
-                    )
+                    }
                 }
             }
             item {
@@ -393,6 +484,94 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
 
+        }
+    }
+}
+
+@Composable
+private fun AppIconSettingsCard(
+    choice: AppIconChoice,
+    onSelect: (AppIconChoice) -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("样式", style = MaterialTheme.typography.titleSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AppIconStyle.entries.forEach { style ->
+                    FilterChip(
+                        selected = choice.style == style,
+                        onClick = { onSelect(choice.copy(style = style)) },
+                        label = { Text(style.label) }
+                    )
+                }
+            }
+
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("颜色", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    choice.color.label,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                AppIconColor.entries.forEach { color ->
+                    val selected = choice.color == color
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(Color(color.argb))
+                            .border(
+                                width = if (selected) 3.dp else 1.dp,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                },
+                                shape = CircleShape
+                            )
+                            .clickable { onSelect(choice.copy(color = color)) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (selected) {
+                            Icon(
+                                Icons.Outlined.Check,
+                                contentDescription = color.label,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+            Text(
+                "系统启用主题配色时自动跟随系统，普通模式使用所选颜色。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

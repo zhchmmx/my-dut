@@ -63,6 +63,43 @@ object Diagnostics {
     fun lastEntry(context: Context): String? =
         prefs(context).getString(KEY_LAST_ENTRY, null)
 
+    /** 调试用地址：保留路径和普通参数值，只遮蔽票证/密码类参数的值。 */
+    fun detailedUrl(url: String?): String {
+        if (url.isNullOrBlank()) return "无"
+        return try {
+            val hash = if (url.contains('#')) url.substringAfter('#') else null
+            val beforeHash = url.substringBefore('#')
+            val queryIndex = beforeHash.indexOf('?')
+            val base = if (queryIndex >= 0) beforeHash.substring(0, queryIndex) else beforeHash
+            val query = if (queryIndex >= 0) beforeHash.substring(queryIndex + 1) else null
+            buildString {
+                append(base)
+                if (!query.isNullOrEmpty()) append('?').append(maskQuery(query))
+                if (!hash.isNullOrEmpty()) {
+                    val hashQueryIndex = hash.indexOf('?')
+                    if (hashQueryIndex >= 0) {
+                        append('#').append(hash.substring(0, hashQueryIndex + 1))
+                        append(maskQuery(hash.substring(hashQueryIndex + 1)))
+                    } else {
+                        append('#').append(hash)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            "无法解析"
+        }
+    }
+
+    private fun maskQuery(query: String): String = query.split('&').joinToString("&") { pair ->
+        val eq = pair.indexOf('=')
+        if (eq < 0) pair else {
+            val key = pair.substring(0, eq)
+            val lower = key.lowercase()
+            val sensitive = SENSITIVE_PARAMS.any { lower == it || lower.contains(it) }
+            if (sensitive) "$key=***" else pair
+        }
+    }
+
     /** URL 脱敏：只留域名、路径、hash 路由和参数名。 */
     fun safeUrl(url: String?): String {
         if (url.isNullOrBlank()) return "无"
@@ -136,6 +173,12 @@ object Diagnostics {
             appendLine()
             appendLine("--- 当前页面 ---")
             append(it)
+        }
+        WebDiagnostics.current()?.let {
+            appendLine()
+            appendLine("--- 当前网页 ---")
+            append(it)
+            appendLine()
         }
         val events = prefs(context).getString(KEY_EVENTS, "").orEmpty()
         if (events.isNotBlank()) {
