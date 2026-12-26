@@ -105,9 +105,11 @@ object ScheduleRepository {
     private const val CACHE_JSON = "schedule_json"
 
     /** 本地缓存：打开课表先显示上次的结果，网络刷新成功后覆盖。 */
-    fun cached(context: Context): Schedule? =
+    fun cached(context: Context): Schedule? = cachedJson(context)?.let { parseCache(it) }
+
+    internal fun cachedJson(context: Context): String? =
         context.getSharedPreferences(CACHE, 0)
-            .getString(CACHE_JSON, null)?.let { parseCache(it) }
+            .getString(CACHE_JSON, null)
 
     /** 解析缓存 JSON（提醒调度也复用）。 */
     fun parseCache(raw: String): Schedule? = runCatching {

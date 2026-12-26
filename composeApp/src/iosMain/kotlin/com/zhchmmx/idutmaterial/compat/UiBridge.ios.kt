@@ -225,19 +225,14 @@ actual fun openAppDetailsSettings(context: PlatformContext) {
     }
 }
 
-// iOS 网络状态：不做 NWPathMonitor 常驻监听，统一按可达处理（校园网判定见 NetworkProbe）。
-private var networkDesc: String = "已连接"
-private var networkUp: Boolean = true
+actual fun networkDescription(context: PlatformContext): String = networkState.value.description
 
-internal fun startNetworkMonitor() {
-    // no-op：iOS 侧网络可达性由请求结果反馈。
-}
+actual fun isNetworkConnected(context: PlatformContext): Boolean = networkState.value.connected
 
-actual fun networkDescription(context: PlatformContext): String = networkDesc
+internal var renderQr: ((String, Int) -> NSData?)? = null
 
-actual fun isNetworkConnected(context: PlatformContext): Boolean = networkUp
-
-actual fun qrBitmap(content: String, sizePx: Int): ImageBitmap? = null
+actual fun qrBitmap(content: String, sizePx: Int): ImageBitmap? =
+    renderQr?.invoke(content, sizePx)?.let { decodeBytes(it.toByteArrayCompat()) }
 
 actual fun wallpaperSeedColor(context: PlatformContext): Int? = null
 

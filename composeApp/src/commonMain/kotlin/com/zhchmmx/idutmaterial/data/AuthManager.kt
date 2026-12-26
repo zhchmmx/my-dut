@@ -335,6 +335,8 @@ object AuthManager {
 
     fun clear(context: Context, onDone: () -> Unit) {
         prefs(context).edit().clear().apply()
+        WidgetBridge.updateCard(context)
+        WidgetBridge.updateSchedule(context)
         AvatarBus.bump()
         val manager = CookieManager.getInstance()
         manager.removeAllCookies {

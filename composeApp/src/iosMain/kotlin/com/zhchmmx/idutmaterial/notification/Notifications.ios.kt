@@ -1,7 +1,7 @@
 package com.zhchmmx.idutmaterial.notification
 
 import com.zhchmmx.idutmaterial.compat.PlatformContext
-import com.zhchmmx.idutmaterial.compat.getSharedPreferences
+import platform.Foundation.NSNotificationCenter
 import com.zhchmmx.idutmaterial.data.CampusMessage
 import com.zhchmmx.idutmaterial.data.messageNotificationText
 import platform.UserNotifications.UNMutableNotificationContent
@@ -47,17 +47,11 @@ actual object MessageNotifications {
 }
 
 actual object MessagePollingScheduler {
-    // iOS 的后台刷新由 iosApp Swift 侧 BGAppRefreshTask 注册；
-    // 这里只维护开关，前台轮询由 AppRoot 的 LaunchedEffect 负责。
-    actual fun schedule(context: PlatformContext) {
-        context.getSharedPreferences("message_polling", 0).edit().putBoolean("enabled", true).apply()
-    }
-
-    actual fun cancel(context: PlatformContext) {
-        context.getSharedPreferences("message_polling", 0).edit().putBoolean("enabled", false).apply()
-    }
+    actual fun schedule(context: PlatformContext) = setEnabled(context, true)
+    actual fun cancel(context: PlatformContext) = setEnabled(context, false)
 
     actual fun setEnabled(context: PlatformContext, enabled: Boolean) {
-        if (enabled) schedule(context) else cancel(context)
+        // Swift 端按 AppSettings 和登录态重新调度，避免维护第二份开关。
+        NSNotificationCenter.defaultCenter.postNotificationName("PollingChanged", null, null)
     }
 }

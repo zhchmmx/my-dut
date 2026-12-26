@@ -36,5 +36,17 @@ actual object WidgetBridge {
         }
     }
 
-    actual fun updateSchedule(context: Context) {}
+    actual fun updateSchedule(context: Context) {
+        val defaults = NSUserDefaults(suiteName = CARD_WIDGET_GROUP)
+        val raw = if (AuthManager.isLoggedIn(context)) ScheduleRepository.cachedJson(context) else null
+        if (raw == null) {
+            defaults?.removeObjectForKey("schedule_json")
+            defaults?.removeObjectForKey("schedule_sync")
+        } else {
+            defaults?.setObject(raw, forKey = "schedule_json")
+            defaults?.setDouble(NSDate().timeIntervalSince1970, forKey = "schedule_sync")
+        }
+        defaults?.synchronize()
+        NSNotificationCenter.defaultCenter.postNotificationName("ScheduleDidChange", null, null)
+    }
 }

@@ -1,6 +1,10 @@
 package com.zhchmmx.idut
 
 import androidx.compose.ui.window.ComposeUIViewController
+import com.zhchmmx.idutmaterial.compat.*
+import com.zhchmmx.idutmaterial.data.*
+import com.zhchmmx.idutmaterial.ui.IosNavHub
+import platform.Foundation.NSData
 import com.zhchmmx.idutmaterial.compat.CrashRecord
 import com.zhchmmx.idutmaterial.ui.IosRoot
 import com.zhchmmx.idutmaterial.ui.theme.IdutTheme
@@ -18,5 +22,37 @@ fun MainViewController(): UIViewController {
     CrashRecord.install()
     return ComposeUIViewController {
         IdutTheme { IosRoot() }
+    }
+}
+
+fun installQr(renderer: (String, Int) -> NSData?) {
+    renderQr = renderer
+}
+
+fun networkChanged(label: String, online: Boolean, local: Boolean, address: String?) {
+    networkState.value = NetworkState(label, online, local, address)
+}
+
+fun openDestination(target: String) {
+    val context = platformContext()
+    AuthManager.injectSession(context)
+    when {
+        !AuthManager.isLoggedIn(context) -> IosNavHub.push("login")
+        target == "virtual_card" -> IosNavHub.pushWeb(
+            ModuleCatalog.ECARD_HOME, "出示虚拟卡", weishao = true,
+            thenUrl = ModuleCatalog.ECARD_VIRTUAL_CARD, thenMatch = "openVirtualcard"
+        )
+        target == "schedule" || target == "ecard" -> IosNavHub.push(target)
+    }
+}
+
+fun shouldRefreshMessages(): Boolean {
+    val context = platformContext()
+    return AuthManager.isLoggedIn(context) && AppSettings.isMessageBackgroundEnabled(context)
+}
+
+suspend fun refreshMessages() {
+    if (shouldRefreshMessages()) {
+        runCatching { MessageRepository.poll(platformContext(), notifyNew = true) }
     }
 }
