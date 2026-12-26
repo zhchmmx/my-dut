@@ -7,14 +7,24 @@ import platform.Foundation.NSUserDefaults
 import platform.Foundation.timeIntervalSince1970
 
 actual object WidgetBridge {
-    private const val CARD_WIDGET_GROUP = "group.com.zhchmmx.idutmaterial"
+    private const val WIDGET_GROUP = "group.com.zhchmmx.idutmaterial"
     private const val CARD_WIDGET_BALANCE_KEY = "card_widget_balance"
     private const val CARD_WIDGET_UPDATED_AT_KEY = "card_widget_updated_at"
     private const val CARD_WIDGET_CHANGED_NOTIFICATION = "CardBalanceWidgetDidChange"
 
+    internal fun clearSharedData() {
+        val defaults = NSUserDefaults(suiteName = WIDGET_GROUP)
+        listOf(CARD_WIDGET_BALANCE_KEY, CARD_WIDGET_UPDATED_AT_KEY, "schedule_json", "schedule_sync")
+            .forEach { defaults?.removeObjectForKey(it) }
+        defaults?.synchronize()
+        val center = NSNotificationCenter.defaultCenter
+        center.postNotificationName(CARD_WIDGET_CHANGED_NOTIFICATION, null, null)
+        center.postNotificationName("ScheduleDidChange", null, null)
+    }
+
     actual fun updateCard(context: Context) {
         runCatching {
-            val defaults = NSUserDefaults(suiteName = CARD_WIDGET_GROUP)
+            val defaults = NSUserDefaults(suiteName = WIDGET_GROUP)
             val balance = if (AuthManager.isLoggedIn(context)) {
                 CardRepository.cached(context)?.balance?.trim()
             } else {
@@ -37,7 +47,7 @@ actual object WidgetBridge {
     }
 
     actual fun updateSchedule(context: Context) {
-        val defaults = NSUserDefaults(suiteName = CARD_WIDGET_GROUP)
+        val defaults = NSUserDefaults(suiteName = WIDGET_GROUP)
         val raw = if (AuthManager.isLoggedIn(context)) ScheduleRepository.cachedJson(context) else null
         if (raw == null) {
             defaults?.removeObjectForKey("schedule_json")

@@ -78,8 +78,7 @@ struct iOSApp: App {
                 }
         }
         .backgroundTask(.appRefresh(messageTask)) {
-            await MainActor.run { scheduleMessages() }
-            try? await MainViewControllerKt.refreshMessages()
+            await refreshMessagesInBackground()
         }
     }
 }
@@ -93,6 +92,12 @@ struct ComposeView: UIViewControllerRepresentable {
 }
 
 private let messageTask = "com.zhchmmx.idutmaterial.messages"
+
+@MainActor
+private func refreshMessagesInBackground() async {
+    scheduleMessages()
+    try? await MainViewControllerKt.refreshMessages()
+}
 
 private func scheduleMessages() {
     let scheduler = BGTaskScheduler.shared

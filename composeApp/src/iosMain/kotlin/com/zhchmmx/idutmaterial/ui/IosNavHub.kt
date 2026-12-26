@@ -314,7 +314,7 @@ private fun IosWebScreen(route: IosRoute.Web, onBack: () -> Unit) {
                 toast(context, "手机里没有能打开 ${scheme}:// 的应用")
             }
             onCardTargetMissing = {
-                toast(context, "没有找到带参数的入口，请在玉兰卡首页里点充值/流水")
+                toast(context, "没有找到带参数的入口，请在玉兰卡首页手动选择对应服务")
             }
         }
     }

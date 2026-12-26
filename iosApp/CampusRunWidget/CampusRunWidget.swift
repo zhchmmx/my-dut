@@ -128,7 +128,7 @@ struct CampusRunLiveActivity: Widget {
 
 // MARK: - 锁屏玉兰卡余额小组件
 
-private let cardBalanceWidgetGroup = "group.com.zhchmmx.idutmaterial"
+private let widgetGroup = "group.com.zhchmmx.idutmaterial"
 private let cardBalanceWidgetBalanceKey = "card_widget_balance"
 private let cardBalanceWidgetUpdatedAtKey = "card_widget_updated_at"
 
@@ -154,7 +154,7 @@ struct CardBalanceProvider: TimelineProvider {
     }
 
     private func currentEntry() -> CardBalanceEntry {
-        let defaults = UserDefaults(suiteName: cardBalanceWidgetGroup)
+        let defaults = UserDefaults(suiteName: widgetGroup)
         let balance = defaults?.string(forKey: cardBalanceWidgetBalanceKey)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let stamp = defaults?.double(forKey: cardBalanceWidgetUpdatedAtKey) ?? 0
@@ -180,7 +180,7 @@ struct CardBalanceWidgetEntryView: View {
 
     var body: some View {
         content
-            .cardBalanceWidgetBackground()
+            .sharedWidgetBackground()
     }
 
     @ViewBuilder
@@ -259,7 +259,7 @@ struct CardBalanceWidget: Widget {
 
 private extension View {
     @ViewBuilder
-    func cardBalanceWidgetBackground() -> some View {
+    func sharedWidgetBackground() -> some View {
         if #available(iOS 17.0, *) {
             containerBackground(for: .widget) { Color.clear }
         } else {
@@ -304,7 +304,7 @@ private struct ScheduleEntry: TimelineEntry {
         let number = week(day)
         return (data?.courses ?? []).filter { course in
             course.weekday == weekday && (1...12).contains(course.startUnit) &&
-                (course.weeksAll || course.weeks.isEmpty || number.map { course.weeks.contains($0) } ?? true)
+                (course.weeksAll || course.weeks.isEmpty || (number.map { course.weeks.contains($0) } ?? true))
         }.sorted { $0.startUnit < $1.startUnit }
     }
 }
@@ -325,7 +325,7 @@ private struct ScheduleProvider: TimelineProvider {
     }
 
     private func current() -> ScheduleEntry {
-        let defaults = UserDefaults(suiteName: cardBalanceWidgetGroup)
+        let defaults = UserDefaults(suiteName: widgetGroup)
         let data = defaults?.string(forKey: "schedule_json").flatMap {
             try? JSONDecoder().decode(ScheduleData.self, from: Data($0.utf8))
         }
@@ -361,7 +361,7 @@ private struct ScheduleView: View {
             }
         }
         .widgetURL(URL(string: "mydut-widget://schedule"))
-        .cardBalanceWidgetBackground()
+        .sharedWidgetBackground()
     }
 
     private func column(_ offset: Int) -> some View {

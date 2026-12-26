@@ -260,7 +260,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                         ToggleRow(
                             icon = Icons.Outlined.Message,
                             title = "后台消息同步",
-                            subtitle = "约每 15 分钟检查一次新消息",
+                            subtitle = "由系统调度，实际间隔受后台刷新和省电设置影响",
                             checked = messageBackground,
                             onCheckedChange = { enabled ->
                                 messageBackground = enabled
