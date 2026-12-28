@@ -195,7 +195,7 @@ class ScheduleActivity : ComponentActivity() {
                 com.zhchmmx.idutmaterial.data.SessionRefresher.ensure(this@ScheduleActivity)
             }
             var result = withContext(Dispatchers.IO) {
-                ScheduleRepository.load()
+                ScheduleRepository.load(this@ScheduleActivity)
             }
             // 票据只有 2 小时寿命：失效时先续一次期，成功了再读一次。
             if (result is ScheduleRepository.Result.NeedLogin) {
@@ -204,7 +204,7 @@ class ScheduleActivity : ComponentActivity() {
                 }
                 if (renewed) {
                     result = withContext(Dispatchers.IO) {
-                        ScheduleRepository.load()
+                        ScheduleRepository.load(this@ScheduleActivity)
                     }
                 }
             }

@@ -201,13 +201,13 @@ fun HomeScreen(
         withContext(Dispatchers.Default) {
             com.zhchmmx.idutmaterial.data.SessionRefresher.ensure(context)
         }
-        var result = withContext(Dispatchers.Default) { ScheduleRepository.load() }
+        var result = withContext(Dispatchers.Default) { ScheduleRepository.load(context) }
         if (result is ScheduleRepository.Result.NeedLogin) {
             val renewed = withContext(Dispatchers.Default) {
                 com.zhchmmx.idutmaterial.data.SessionRefresher.ensure(context, force = true)
             }
             if (renewed) {
-                result = withContext(Dispatchers.Default) { ScheduleRepository.load() }
+                result = withContext(Dispatchers.Default) { ScheduleRepository.load(context) }
             }
         }
         when (result) {

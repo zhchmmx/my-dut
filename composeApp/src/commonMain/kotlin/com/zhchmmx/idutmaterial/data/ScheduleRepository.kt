@@ -9,6 +9,9 @@ import com.zhchmmx.idut.json.JSONObject
 import com.zhchmmx.idut.http.Http
 import com.zhchmmx.idut.util.urlHost
 import com.zhchmmx.idutmaterial.compat.URLEncoder
+import com.zhchmmx.idutmaterial.compat.LocalDate
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlin.math.abs
 
 /**
@@ -92,7 +95,8 @@ object ScheduleRepository {
         val courses: List<Course>,
         val currentWeek: Int?,
         val rawJson: String,
-        val timeSlots: List<TimeSlot>
+        val timeSlots: List<TimeSlot>,
+        val dayLabels: Map<Int, String> = emptyMap()
     )
 
     sealed class Result {
@@ -137,17 +141,29 @@ object ScheduleRepository {
         Schedule(
             semesterName = json.optString("semesterName").takeIf { it.isNotBlank() },
             courses = courses,
-            currentWeek = json.optInt("currentWeek", 0).takeIf { it > 0 },
+            currentWeek = json.optInt("currentWeek", 0).takeIf { it > 0 }?.let { week ->
+                val today = LocalDate.now()
+                val monday = today.toEpochDay() - today.dayOfWeek.value + 1
+                week + ((monday - json.optLong("cachedMonday", monday)) / 7).toInt()
+            },
             rawJson = "",
-            timeSlots = slots
+            timeSlots = slots,
+            dayLabels = json.optJSONObject("dayLabels")?.let { labels ->
+                labels.keys().asSequence().associate { it.toInt() to labels.getString(it) }
+            }.orEmpty()
         )
     }.getOrNull()
 
     fun cache(context: Context, schedule: Schedule) {
         runCatching {
             val json = JSONObject()
+            json.put("dayLabels", JSONObject().apply {
+                schedule.dayLabels.forEach { (day, label) -> put(day.toString(), label) }
+            })
             json.put("semesterName", schedule.semesterName ?: "")
             json.put("currentWeek", schedule.currentWeek ?: 0)
+            val today = LocalDate.now()
+            json.put("cachedMonday", today.toEpochDay() - today.dayOfWeek.value + 1)
             json.put("timeSlots", JSONArray().apply {
                 schedule.timeSlots.forEach { slot ->
                     put(JSONObject()
@@ -196,7 +212,18 @@ object ScheduleRepository {
         !isLoginPage(page) && page.code < 400
     }.getOrDefault(false)
 
-    suspend fun load(): Result {
+    suspend fun load(context: Context): Result = coroutineScope {
+        val rules = async { ScheduleAdjustments.load(context) }
+        val result = loadOriginal()
+        if (result is Result.Ok) {
+            rules.await()?.let { Result.Ok(it.applyTo(result.schedule, LocalDate.now())) } ?: result
+        } else {
+            rules.cancel()
+            result
+        }
+    }
+
+    private suspend fun loadOriginal(): Result {
         return try {
             val jar = CookieJar()
 

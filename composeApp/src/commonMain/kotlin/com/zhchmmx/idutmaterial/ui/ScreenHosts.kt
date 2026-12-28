@@ -140,10 +140,10 @@ fun ScheduleHost(navigator: Navigator, onBack: () -> Unit) {
     LaunchedEffect(refreshKey) {
         val cached = ScheduleRepository.cached(context)
         withContext(Dispatchers.Default) { SessionRefresher.ensure(context) }
-        var result = withContext(Dispatchers.Default) { ScheduleRepository.load() }
+        var result = withContext(Dispatchers.Default) { ScheduleRepository.load(context) }
         if (result is ScheduleRepository.Result.NeedLogin) {
             val renewed = withContext(Dispatchers.Default) { SessionRefresher.ensure(context, force = true) }
-            if (renewed) result = withContext(Dispatchers.Default) { ScheduleRepository.load() }
+            if (renewed) result = withContext(Dispatchers.Default) { ScheduleRepository.load(context) }
         }
         state = when (result) {
             is ScheduleRepository.Result.Ok -> {

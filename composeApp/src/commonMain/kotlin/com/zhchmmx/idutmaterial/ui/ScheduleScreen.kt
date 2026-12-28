@@ -69,6 +69,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -344,7 +345,9 @@ private fun ContentState(
                     dayWidth = dayWidth,
                     today = today,
                     highlightToday = isCurrentWeek,
-                    weekStart = weekStart
+                    weekStart = weekStart,
+                    labels = schedule.dayLabels,
+                    week = activeWeek
                 )
                 Column(
                     modifier = Modifier
@@ -697,7 +700,9 @@ private fun DayHeader(
     dayWidth: Dp,
     today: Int,
     highlightToday: Boolean,
-    weekStart: LocalDate?
+    weekStart: LocalDate?,
+    labels: Map<Int, String>,
+    week: Int
 ) {
     Row(
         modifier = Modifier
@@ -705,9 +710,17 @@ private fun DayHeader(
             .padding(horizontal = 8.dp)
     ) {
         Spacer(Modifier.width(timeWidth))
+        val colors = MaterialTheme.colorScheme
+        val dark = colors.surface.luminance() < 0.5f
         for (day in 1..7) {
             val isToday = highlightToday && today == day
             val date = weekStart?.plusDays((day - 1).toLong())
+            val label = labels[(week - 1) * 7 + day - 1]
+            val accent = when (label) {
+                "休" -> if (dark) Color(0xFF82E4B5) else Color(0xFF006743)
+                "补" -> if (dark) Color(0xFFFFBC83) else Color(0xFF984000)
+                else -> null
+            }
             Column(
                 modifier = Modifier
                     .width(dayWidth)
@@ -718,21 +731,17 @@ private fun DayHeader(
                     text = dayName(day),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (isToday) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    }
+                    color = if (isToday) colors.primary else colors.onSurface
                 )
                 if (date != null) {
                     Text(
-                        text = "${date.monthValue}/${date.dayOfMonth}",
+                        text = "${date.monthValue}/${date.dayOfMonth}" + label.orEmpty(),
+                        modifier = if (accent == null) Modifier else Modifier
+                            .background(accent.copy(alpha = 0.13f), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 2.dp),
                         fontSize = 9.sp,
-                        color = if (isToday) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
+                        fontWeight = if (accent != null) FontWeight.SemiBold else FontWeight.Normal,
+                        color = accent ?: if (isToday) colors.primary else colors.onSurfaceVariant
                     )
                 } else if (isToday) {
                     Text(
